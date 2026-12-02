@@ -1,7 +1,43 @@
-export const esc = (s) => 
-  String(s ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Escapa texto para insertarlo de forma segura en HTML (usado en la impresión de actas).
+export const esc = (s) =>
+  String(s ?? '').replace(/[&<>'"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export const pad = (n) => String(n).padStart(4, '0');
+export const pad = (n, largo = 4) => String(n).padStart(largo, '0');
 
-export const fmt = (d) => 
-  new Date(d).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' });
+export const codigoEquipo = (id) => `EQ-${pad(id)}`;
+export const codigoActa = (id) => `ACT-${pad(id)}`;
+export const codigoOrden = (id) => `OS-${pad(id)}`;
+
+export const fmt = (d) =>
+  d ? new Date(d).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+
+export const fmtFecha = (d) => (d ? new Date(d).toLocaleDateString('es-CO') : '—');
+
+// Normaliza texto para búsquedas sin importar mayúsculas ni tildes.
+export const norm = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim();
+
+export const coincide = (busqueda, ...campos) => {
+  const q = norm(busqueda);
+  return !q || campos.some((c) => norm(c).includes(q));
+};
+
+// Descarga un CSV compatible con Excel (BOM UTF-8). columnas: [{ clave, titulo }]
+export function exportarCSV(nombreArchivo, columnas, filas) {
+  const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lineas = [
+    columnas.map((c) => celda(c.titulo)).join(';'),
+    ...filas.map((f) => columnas.map((c) => celda(f[c.clave])).join(';')),
+  ];
+  const blob = new Blob(['﻿' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${nombreArchivo}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}

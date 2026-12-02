@@ -1,0 +1,17 @@
+const ACENTOS = {
+  verde: 'text-brand-700',
+  ambar: 'text-accent-700',
+  rojo: 'text-danger-600',
+  azul: 'text-info-700',
+  neutro: 'text-ink',
+};
+
+export default function Stat({ etiqueta, valor, detalle, acento = 'neutro' }) {
+  return (
+    <div className="bg-surface border border-line rounded-2xl p-5 shadow-sm">
+      <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{etiqueta}</p>
+      <p className={`mt-2 text-3xl font-extrabold ${ACENTOS[acento]}`}>{valor}</p>
+      {detalle && <p className="mt-1 text-xs text-ink-muted">{detalle}</p>}
+    </div>
+  );
+}

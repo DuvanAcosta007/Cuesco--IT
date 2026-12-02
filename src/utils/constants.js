@@ -1,0 +1,47 @@
+export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
+
+export const TIPOS_EQUIPO = [
+  'Laptop',
+  'PC de escritorio',
+  'Impresora',
+  'Radio',
+  'Báscula / Terminal',
+  'Tablet',
+  'Switch / Red',
+  'Otro',
+];
+
+export const AREAS = [
+  'Administración',
+  'Almacén',
+  'Báscula',
+  'Calderas',
+  'Esterilización',
+  'Extracción',
+  'Laboratorio',
+  'Sistemas',
+  'Otra',
+];
+
+export const TIPOS_ACTA = ['Entrega', 'Devolución', 'Préstamo temporal'];
+export const TIPOS_ORDEN = ['Preventivo', 'Correctivo'];
+export const ESTADOS_ORDEN = ['Abierta', 'En proceso', 'Cerrada'];
+
+// Tonos de color para los Badge
+export const TONO_ESTADO_EQUIPO = {
+  Disponible: 'verde',
+  Asignado: 'azul',
+  'En mantenimiento': 'ambar',
+  'Dado de baja': 'gris',
+};
+
+export const TONO_TIPO_ACTA = {
+  Entrega: 'verde',
+  Devolución: 'ambar',
+  'Préstamo temporal': 'azul',
+};
+
+export const TONO_TIPO_ORDEN = { Preventivo: 'verde', Correctivo: 'rojo' };
+export const TONO_ESTADO_ORDEN = { Abierta: 'ambar', 'En proceso': 'azul', Cerrada: 'verde' };
+
+export const ROLES = { admin: 'Administrador', tecnico: 'Técnico' };

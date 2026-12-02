@@ -1,213 +1,281 @@
 import { useState } from 'react';
-import { sesion, Store } from '../utils/store';
+import Page from '../components/ui/Page';
+import PageHeader from '../components/ui/PageHeader';
+import Card from '../components/ui/Card';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
+import Modal from '../components/ui/Modal';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import { actas, equipos, firmarActa, registrarActa } from '../services/data';
+import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA } from '../utils/constants';
+import { codigoActa, codigoEquipo, coincide, exportarCSV, fmt } from '../utils/helpers';
+import { imprimirActa } from '../utils/imprimirActa';
+import { useToast } from '../hooks/useToast';
 
-export default function Actas({ onNavigate }) {
-  const [formData, setFormData] = useState({
-    tipo: 'Entrega',
-    colaborador: '',
-    cedula: '',
-    area: '',
-    cargo: '',
-    dispositivo: '',
-    modelo: '',
-    serie: '',
-    obs: ''
-  });
+const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: AREAS[0], cargo: '', obs: '' };
 
-  const tecnico = sesion.get() || 'Técnico';
-  const fechaHoy = new Date().toLocaleDateString('es-CO');
-  // eslint-disable-next-line react-hooks/purity
-  const numeroActa = Math.floor(1000 + Math.random() * 9000);
+export default function Actas({ user, onNavigate }) {
+  const { notificar } = useToast();
+  const esAdmin = user.rol === 'admin';
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const actasGuardadas = Store.get('actas', []);
-    const nuevaActa = { id: numeroActa, fecha: new Date(), tecnico, ...formData };
-    Store.set('actas', [nuevaActa, ...actasGuardadas]);
-    alert(`¡Acta #${numeroActa} guardada con éxito!`);
-    onNavigate('dashboard');
+  const [lista, setLista] = useState(() => actas.listar());
+  const [busqueda, setBusqueda] = useState('');
+  const [filtroTipo, setFiltroTipo] = useState('');
+  const [filtroFirma, setFiltroFirma] = useState('');
+
+  const [form, setForm] = useState(null);
+  const [errores, setErrores] = useState({});
+  const [porEliminar, setPorEliminar] = useState(null);
+
+  const refrescar = () => setLista(actas.listar());
+
+  const visibles = lista.filter(
+    (a) =>
+      (!filtroTipo || a.tipo === filtroTipo) &&
+      (!filtroFirma || (filtroFirma === 'firmada') === Boolean(a.firmada)) &&
+      coincide(busqueda, codigoActa(a.id), a.colaborador, a.cedula, a.serie, a.dispositivo, a.modelo),
+  );
+
+  // Entrega y préstamo salen de los equipos disponibles; la devolución, de los asignados.
+  const equiposElegibles = form
+    ? equipos.listar().filter((e) => e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible'))
+    : [];
+
+  const abrirNueva = () => {
+    setErrores({});
+    setForm(FORM_VACIO);
   };
 
+  const cambiar = (campo) => (e) => {
+    setForm({ ...form, [campo]: e.target.value });
+    setErrores({ ...errores, [campo]: undefined });
+  };
+
+  const cambiarTipo = (e) => {
+    setForm({ ...form, tipo: e.target.value, equipoId: '', colaborador: '' });
+    setErrores({});
+  };
+
+  const elegirEquipo = (e) => {
+    const equipoId = e.target.value;
+    const equipo = equipos.obtener(Number(equipoId));
+    setForm({
+      ...form,
+      equipoId,
+      // En una devolución el colaborador es quien tiene el equipo asignado.
+      colaborador: form.tipo === 'Devolución' && equipo ? equipo.responsable : form.colaborador,
+    });
+    setErrores({ ...errores, equipoId: undefined });
+  };
+
+  const guardar = (e) => {
+    e.preventDefault();
+    const nuevos = {};
+    if (!form.equipoId) nuevos.equipoId = 'Selecciona un equipo.';
+    if (form.colaborador.trim().length < 3) nuevos.colaborador = 'Escribe el nombre completo.';
+    if (!/^\d{5,12}$/.test(form.cedula.trim())) nuevos.cedula = 'La cédula debe tener entre 5 y 12 dígitos.';
+    if (!form.cargo.trim()) nuevos.cargo = 'Indica el cargo.';
+    if (Object.keys(nuevos).length) {
+      setErrores(nuevos);
+      return;
+    }
+
+    const res = registrarActa({ ...form, equipoId: Number(form.equipoId) }, user);
+    if (!res.ok) {
+      notificar(res.error, 'error');
+      return;
+    }
+    notificar(`Acta ${codigoActa(res.acta.id)} guardada. Queda pendiente de firma.`, 'exito');
+    setForm(null);
+    refrescar();
+  };
+
+  const firmar = (acta) => {
+    firmarActa(acta.id);
+    notificar(`Acta ${codigoActa(acta.id)} marcada como firmada.`, 'exito');
+    refrescar();
+  };
+
+  const imprimir = (acta) => {
+    if (!imprimirActa(acta)) notificar('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio.', 'error');
+  };
+
+  const confirmarEliminar = () => {
+    actas.eliminar(porEliminar.id);
+    notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
+    setPorEliminar(null);
+    refrescar();
+  };
+
+  const exportar = () =>
+    exportarCSV(
+      'actas',
+      [
+        { clave: 'numero', titulo: 'Acta' },
+        { clave: 'fechaTxt', titulo: 'Fecha' },
+        { clave: 'tipo', titulo: 'Tipo' },
+        { clave: 'colaborador', titulo: 'Colaborador' },
+        { clave: 'cedula', titulo: 'Cédula' },
+        { clave: 'area', titulo: 'Área' },
+        { clave: 'cargo', titulo: 'Cargo' },
+        { clave: 'dispositivo', titulo: 'Dispositivo' },
+        { clave: 'modelo', titulo: 'Marca y modelo' },
+        { clave: 'serie', titulo: 'Serie' },
+        { clave: 'tecnico', titulo: 'Técnico' },
+        { clave: 'estadoFirma', titulo: 'Firma' },
+      ],
+      visibles.map((a) => ({ ...a, numero: codigoActa(a.id), fechaTxt: fmt(a.fecha), estadoFirma: a.firmada ? 'Firmada' : 'Pendiente' })),
+    );
+
   return (
-    <div className="min-h-[calc(100vh-73px)] bg-slate-950 text-slate-100 p-6 md:p-8">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
-        {/* Formulario Principal (2 columnas en pantallas grandes) */}
-        <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-8 shadow-xl">
-          <div className="mb-6 border-b border-slate-800 pb-4">
-            <h1 className="text-2xl font-extrabold text-white">Nueva Acta de Equipos</h1>
-            <p className="text-sm text-slate-400 mt-1">Registra la asignación, devolución o préstamo temporal en planta.</p>
+    <>
+      <Page>
+        <PageHeader titulo="Actas de equipos" descripcion="Entrega, devolución o préstamo temporal de equipos en planta.">
+          <Button onClick={abrirNueva}>+ Nueva acta</Button>
+          <Button variante="secundario" onClick={exportar} disabled={!visibles.length}>
+            Exportar CSV
+          </Button>
+        </PageHeader>
+
+        <Card className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5">
+          <Input label="Buscar" type="search" placeholder="N.º de acta, colaborador, cédula, serie…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+          <Input as="select" label="Tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+            <option value="">Todos</option>
+            {TIPOS_ACTA.map((t) => <option key={t}>{t}</option>)}
+          </Input>
+          <Input as="select" label="Firma" value={filtroFirma} onChange={(e) => setFiltroFirma(e.target.value)}>
+            <option value="">Todas</option>
+            <option value="pendiente">Pendientes de firma</option>
+            <option value="firmada">Firmadas</option>
+          </Input>
+        </Card>
+
+        <Card className="p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <caption className="sr-only">Historial de actas</caption>
+              <thead className="bg-page text-xs uppercase tracking-wider text-ink-soft">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Acta</th>
+                  <th scope="col" className="px-4 py-3">Tipo</th>
+                  <th scope="col" className="px-4 py-3">Colaborador</th>
+                  <th scope="col" className="px-4 py-3">Equipo</th>
+                  <th scope="col" className="px-4 py-3">Técnico</th>
+                  <th scope="col" className="px-4 py-3">Firma</th>
+                  <th scope="col" className="px-4 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {visibles.map((a) => (
+                  <tr key={a.id} className="hover:bg-page">
+                    <td className="px-4 py-3">
+                      <p className="font-mono text-xs text-ink">{codigoActa(a.id)}</p>
+                      <p className="text-xs text-ink-muted">{fmt(a.fecha)}</p>
+                    </td>
+                    <td className="px-4 py-3"><Badge tono={TONO_TIPO_ACTA[a.tipo]}>{a.tipo}</Badge></td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-ink">{a.colaborador}</p>
+                      <p className="text-xs text-ink-soft">CC {a.cedula} · {a.area}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="text-ink">{a.dispositivo} {a.modelo}</p>
+                      <p className="text-xs font-mono text-ink-muted">{a.serie}</p>
+                    </td>
+                    <td className="px-4 py-3 text-ink-soft">{a.tecnico}</td>
+                    <td className="px-4 py-3">
+                      <Badge tono={a.firmada ? 'verde' : 'ambar'}>{a.firmada ? 'Firmada' : 'Pendiente'}</Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2">
+                        {!a.firmada && <Button tamano="sm" onClick={() => firmar(a)}>Marcar firmada</Button>}
+                        <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
+                        {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+          {visibles.length === 0 && (
+            <p className="p-8 text-center text-sm text-ink-soft">
+              {lista.length === 0 ? 'Aún no hay actas registradas.' : 'Ninguna acta coincide con la búsqueda.'}
+            </p>
+          )}
+          <p className="px-4 py-3 text-xs text-ink-muted border-t border-line">
+            Mostrando {visibles.length} de {lista.length} actas
+          </p>
+        </Card>
+      </Page>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Tipo de Acta y Técnico */}
+      <Modal abierto={form !== null} titulo="Nueva acta de equipos" onCerrar={() => setForm(null)} ancho="max-w-2xl">
+        {form && (
+          <form onSubmit={guardar} className="space-y-6" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Tipo de Acta</label>
-                <select
-                  value={formData.tipo}
-                  onChange={(e) => setFormData({...formData, tipo: e.target.value})}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                >
-                  <option>Entrega</option>
-                  <option>Devolución</option>
-                  <option>Préstamo temporal</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Técnico Responsable</label>
-                <input 
-                  type="text" 
-                  value={tecnico} 
-                  readOnly 
-                  className="w-full bg-slate-950/50 border border-slate-800 rounded-lg px-3.5 py-2.5 text-slate-400 cursor-not-allowed" 
-                />
-              </div>
+              <Input as="select" label="Tipo de acta" value={form.tipo} onChange={cambiarTipo}>
+                {TIPOS_ACTA.map((t) => <option key={t}>{t}</option>)}
+              </Input>
+              <Input label="Técnico responsable" value={user.nombre} readOnly />
             </div>
 
-            {/* Datos del Colaborador */}
-            <div>
-              <h2 className="text-sm font-semibold text-emerald-400 uppercase tracking-wider mb-3">1. Datos del Colaborador</h2>
+            <section>
+              <h3 className="text-sm font-semibold text-accent-700 uppercase tracking-wider mb-3">1. Equipo</h3>
+              <Input as="select" label="Equipo del inventario" value={form.equipoId} onChange={elegirEquipo} error={errores.equipoId}>
+                <option value="">
+                  {equiposElegibles.length ? 'Selecciona un equipo…' : form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}
+                </option>
+                {equiposElegibles.map((eq) => (
+                  <option key={eq.id} value={eq.id}>
+                    {codigoEquipo(eq.id)} · {eq.tipo} {eq.marca} {eq.modelo} ({eq.serie})
+                  </option>
+                ))}
+              </Input>
+              {equiposElegibles.length === 0 && form.tipo !== 'Devolución' && (
+                <p className="mt-2 text-xs text-ink-soft">
+                  Registra el equipo primero en{' '}
+                  <button type="button" onClick={() => onNavigate('equipos')} className="text-brand-700 hover:underline">Equipos</button>.
+                </p>
+              )}
+            </section>
+
+            <section>
+              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">2. Datos del colaborador</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Nombre Completo</label>
-                  <input 
-                    type="text" 
-                    value={formData.colaborador} 
-                    onChange={(e) => setFormData({...formData, colaborador: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Número de Cédula</label>
-                  <input 
-                    type="text" 
-                    value={formData.cedula} 
-                    onChange={(e) => setFormData({...formData, cedula: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Área o Dependencia</label>
-                  <input 
-                    type="text" 
-                    placeholder="Ej: Báscula, Laboratorio, Extracción…" 
-                    value={formData.area} 
-                    onChange={(e) => setFormData({...formData, area: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Cargo</label>
-                  <input 
-                    type="text" 
-                    value={formData.cargo} 
-                    onChange={(e) => setFormData({...formData, cargo: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
+                <Input label="Nombre completo" value={form.colaborador} onChange={cambiar('colaborador')} error={errores.colaborador} required />
+                <Input label="Número de cédula" value={form.cedula} onChange={cambiar('cedula')} error={errores.cedula} inputMode="numeric" required />
+                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')}>
+                  {AREAS.map((a) => <option key={a}>{a}</option>)}
+                </Input>
+                <Input label="Cargo" value={form.cargo} onChange={cambiar('cargo')} error={errores.cargo} required />
               </div>
-            </div>
+            </section>
 
-            {/* Datos del Equipo */}
-            <div>
-              <h2 className="text-sm font-semibold text-amber-400 uppercase tracking-wider mb-3">2. Datos del Equipo</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Dispositivo</label>
-                  <input 
-                    type="text" 
-                    placeholder="Laptop, radio, impresora…" 
-                    value={formData.dispositivo} 
-                    onChange={(e) => setFormData({...formData, dispositivo: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Marca y Modelo</label>
-                  <input 
-                    type="text" 
-                    value={formData.modelo} 
-                    onChange={(e) => setFormData({...formData, modelo: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Número de Serie</label>
-                  <input 
-                    type="text" 
-                    value={formData.serie} 
-                    onChange={(e) => setFormData({...formData, serie: e.target.value})} 
-                    required 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" 
-                  />
-                </div>
-              </div>
-            </div>
+            <Input
+              as="textarea"
+              rows="3"
+              label="Observaciones y estado del equipo"
+              value={form.obs}
+              onChange={cambiar('obs')}
+              placeholder="Detalle rayones, accesorios incluidos o estado físico…"
+            />
 
-            {/* Observaciones */}
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-300 mb-1">Observaciones y Estado del Equipo</label>
-              <textarea 
-                rows="3" 
-                value={formData.obs} 
-                onChange={(e) => setFormData({...formData, obs: e.target.value})} 
-                placeholder="Detalle rayones, accesorios incluidos o estado físico..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              ></textarea>
-            </div>
-
-            {/* Botones de Acción */}
-            <div className="flex items-center gap-4 pt-4 border-t border-slate-800">
-              <button 
-                type="button" 
-                onClick={() => onNavigate('dashboard')}
-                className="px-5 py-2.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition"
-              >
-                Cancelar
-              </button>
-              <button 
-                type="submit"
-                className="flex-1 bg-emerald-800 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg transition shadow-lg shadow-emerald-950/50"
-              >
-                Guardar y Generar Acta
-              </button>
+            <div className="flex items-center gap-3 pt-4 border-t border-line">
+              <Button variante="secundario" onClick={() => setForm(null)}>Cancelar</Button>
+              <Button type="submit" className="flex-1">Guardar y generar acta</Button>
             </div>
           </form>
-        </div>
+        )}
+      </Modal>
 
-        {/* Panel Lateral Informativo */}
-        <div className="space-y-6">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-white mb-2">Acta #{numeroActa}</h2>
-            <p className="text-xs text-slate-400">Fecha de registro</p>
-            <p className="text-sm font-semibold text-white mt-1">{fechaHoy}</p>
-
-            <div className="mt-4 pt-4 border-t border-slate-800">
-              <p className="text-xs text-slate-400 mb-1">Estado inicial</p>
-              <span className="inline-block bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs px-2.5 py-1 rounded-md font-semibold">
-                Pendiente de firma
-              </span>
-            </div>
-          </div>
-
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-            <h2 className="text-sm font-bold text-emerald-400 uppercase tracking-wider mb-3">Guía Rápida</h2>
-            <ul className="space-y-2 text-xs text-slate-300 list-disc list-inside">
-              <li>Verifica el cargador y accesorios antes de entregar.</li>
-              <li>Anota rayones o daños previos en las observaciones.</li>
-              <li>Confirma el serial físico con la etiqueta del dispositivo.</li>
-            </ul>
-          </div>
-        </div>
-
-      </div>
-    </div>
+      <ConfirmModal
+        abierto={porEliminar !== null}
+        titulo="Eliminar acta"
+        mensaje={porEliminar ? `¿Eliminar el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}? Esta acción no se puede deshacer y no cambia el estado del equipo.` : ''}
+        textoConfirmar="Eliminar"
+        onConfirmar={confirmarEliminar}
+        onCancelar={() => setPorEliminar(null)}
+      />
+    </>
   );
 }

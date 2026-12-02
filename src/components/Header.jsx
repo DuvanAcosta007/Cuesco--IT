@@ -1,46 +1,87 @@
-import React from 'react';
-import { sesion } from '../utils/store';
+import { useState } from 'react';
+import Logo from './Logo';
+import Button from './ui/Button';
+import { ROLES } from '../utils/constants';
 
-export default function Header({ currentRoute, onNavigate }) {
-  const links = [
-    { id: 'dashboard', label: 'Inicio' },
-    { id: 'actas', label: 'Actas' },
-    { id: 'mantenimientos', label: 'Mantenimientos' }
-  ];
+const ENLACES_PUBLICOS = [{ ruta: 'home', texto: 'Inicio' }];
+
+const ENLACES_INTERNOS = [
+  { ruta: 'dashboard', texto: 'Dashboard' },
+  { ruta: 'equipos', texto: 'Equipos' },
+  { ruta: 'actas', texto: 'Actas' },
+  { ruta: 'mantenimientos', texto: 'Mantenimientos' },
+];
+
+// Encabezado único de toda la aplicación (público e interno): mismo diseño en todas las páginas,
+// solo cambian los enlaces y el bloque de usuario según haya sesión o no.
+export default function Header({ currentRoute, user, onNavigate, onLogout }) {
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const enlaces = user ? ENLACES_INTERNOS : ENLACES_PUBLICOS;
+
+  const ir = (ruta) => {
+    setMenuAbierto(false);
+    onNavigate(ruta);
+  };
+
+  const claseEnlace = (ruta) =>
+    `py-1 text-sm font-medium border-b-2 transition-colors ${
+      currentRoute === ruta ? 'text-white border-accent-400' : 'text-brand-100 border-transparent hover:text-white'
+    }`;
 
   return (
-    <header className="bg-emerald-950/90 backdrop-blur border-b border-emerald-900 px-6 py-4 flex justify-between items-center sticky top-0 z-50 text-slate-100">
-      <a 
-        href="#dashboard" 
-        onClick={(e) => { e.preventDefault(); onNavigate('dashboard'); }}
-        className="flex items-center gap-3 font-bold text-lg text-white"
-      >
-        <span className="w-9 h-9 rounded-full bg-emerald-800 flex items-center justify-center font-bold text-amber-400 border border-emerald-700">CP</span>
-        <span>CuescoIT <span className="text-amber-400 font-normal text-sm">PALMA</span></span>
-      </a>
-
-      <nav className="hidden md:flex gap-6 text-sm font-semibold">
-        {links.map((l) => (
-          <a
-            key={l.id}
-            href={`#${l.id}`}
-            onClick={(e) => { e.preventDefault(); onNavigate(l.id); }}
-            className={`pb-1 transition ${currentRoute === l.id ? 'text-amber-400 border-b-2 border-amber-400' : 'text-slate-300 hover:text-amber-300'}`}
-          >
-            {l.label}
-          </a>
-        ))}
-      </nav>
-
-      <div className="flex items-center gap-4 text-sm">
-        <span className="font-medium text-emerald-300 hidden sm:inline">{sesion.get() || 'Técnico'}</span>
-        <button 
-          onClick={() => { sesion.clear(); onNavigate('login'); }}
-          className="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3.5 py-1.5 rounded-lg text-xs font-bold transition border border-slate-700"
-        >
-          Salir
+    <header className="sticky top-0 z-40 bg-brand-800 text-white border-b-4 border-accent-400 shadow-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center gap-4">
+        <button type="button" onClick={() => ir(user ? 'dashboard' : 'home')} aria-label="Ir al inicio" className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+          <Logo />
         </button>
+
+        <nav aria-label="Principal" className="hidden md:flex items-center gap-7">
+          {enlaces.map((e) => (
+            <button key={e.ruta} type="button" onClick={() => ir(e.ruta)} aria-current={currentRoute === e.ruta ? 'page' : undefined} className={claseEnlace(e.ruta)}>
+              {e.texto}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-3">
+          {user ? (
+            <>
+              <div className="hidden sm:block text-right leading-tight">
+                <p className="text-xs text-white font-semibold">{user.nombre}</p>
+                <p className="text-[11px] text-brand-200">{ROLES[user.rol] ?? user.rol}</p>
+              </div>
+              <Button variante="claro" tamano="sm" onClick={onLogout}>
+                Cerrar sesión
+              </Button>
+            </>
+          ) : (
+            <Button variante="acento" tamano="sm" onClick={() => ir('login')}>
+              Iniciar sesión
+            </Button>
+          )}
+          <button
+            type="button"
+            className="md:hidden text-brand-100 hover:text-white p-1"
+            aria-label="Abrir menú"
+            aria-expanded={menuAbierto}
+            onClick={() => setMenuAbierto((v) => !v)}
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
       </div>
+
+      {menuAbierto && (
+        <nav aria-label="Principal móvil" className="md:hidden border-t border-white/10 px-4 py-3 flex flex-col gap-3 items-start">
+          {enlaces.map((e) => (
+            <button key={e.ruta} type="button" onClick={() => ir(e.ruta)} aria-current={currentRoute === e.ruta ? 'page' : undefined} className={claseEnlace(e.ruta)}>
+              {e.texto}
+            </button>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

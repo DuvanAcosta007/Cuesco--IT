@@ -1,1 +1,75 @@
 @import "tailwindcss";
+
+/*
+  ============================================================
+  SISTEMA DE DISEÑO · CuescoIT PALMA
+  Toda la paleta vive aquí. Para cambiar la identidad visual del
+  sitio basta con editar estos valores: ningún componente usa
+  colores sueltos, solo estos nombres (bg-brand-700, text-ink...).
+  ============================================================
+*/
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Marca: verde palma (encabezado, botones principales, enlaces) */
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
+  --color-brand-950: #022c22;
+
+  /* Acento: ámbar (llamadas a la acción y detalles) */
+  --color-accent-50: #fffbeb;
+  --color-accent-200: #fde68a;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+  --color-accent-700: #b45309;
+
+  /* Superficies y texto */
+  --color-page: #f1f4f2;       /* fondo general de la página */
+  --color-surface: #ffffff;    /* tarjetas, tablas, formularios */
+  --color-line: #dbe3df;       /* bordes y divisores */
+  --color-ink: #0f1f1a;        /* texto principal */
+  --color-ink-soft: #46564f;   /* texto secundario */
+  --color-ink-muted: #56665f;  /* texto de apoyo */
+
+  /* Estados */
+  --color-danger-50: #fff1f2;
+  --color-danger-200: #fecdd3;
+  --color-danger-600: #e11d48;
+  --color-danger-700: #be123c;
+
+  --color-info-50: #f0f9ff;
+  --color-info-200: #bae6fd;
+  --color-info-500: #0ea5e9;
+  --color-info-700: #0369a1;
+}
+
+/* Reglas base de accesibilidad y suavizado */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Respeto a usuarios con sensibilidad al movimiento (requisito de accesibilidad) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

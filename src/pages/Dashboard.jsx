@@ -1,66 +1,165 @@
+import { useState } from 'react';
+import Page from '../components/ui/Page';
+import Card from '../components/ui/Card';
+import Stat from '../components/ui/Stat';
+import Button from '../components/ui/Button';
+import Badge from '../components/ui/Badge';
+import ConfirmModal from '../components/ui/ConfirmModal';
+import { equipos, actas, ordenes, restablecerDemo } from '../services/data';
+import { ESTADOS_EQUIPO, TONO_TIPO_ACTA, TONO_ESTADO_ORDEN } from '../utils/constants';
+import { codigoActa, codigoOrden, fmt } from '../utils/helpers';
 import { sesion } from '../utils/store';
 
-export default function Dashboard({ onNavigate }) {
-  const usuarioActual = sesion.get() || 'Técnico';
+const COLOR_ESTADO = {
+  Disponible: 'bg-brand-500',
+  Asignado: 'bg-info-500',
+  'En mantenimiento': 'bg-accent-500',
+  'Dado de baja': 'bg-ink-muted',
+};
+
+const ACCESOS = [
+  { ruta: 'equipos', icono: '🖥️', titulo: 'Equipos', texto: 'Inventario y hoja de vida de cada dispositivo de la planta.', color: 'text-info-700' },
+  { ruta: 'actas', icono: '📄', titulo: 'Gestión de actas', texto: 'Entrega, devolución o préstamo temporal de equipos.', color: 'text-brand-700' },
+  { ruta: 'mantenimientos', icono: '🔧', titulo: 'Mantenimientos', texto: 'Órdenes de servicio preventivo y correctivo.', color: 'text-accent-700' },
+];
+
+export default function Dashboard({ user, onNavigate }) {
+  const [confirmarReset, setConfirmarReset] = useState(false);
+
+  const listaEquipos = equipos.listar();
+  const listaActas = actas.listar();
+  const listaOrdenes = ordenes.listar();
+
+  const porEstado = ESTADOS_EQUIPO.map((estado) => ({
+    estado,
+    total: listaEquipos.filter((e) => e.estado === estado).length,
+  }));
+  const actasPendientes = listaActas.filter((a) => !a.firmada).length;
+  const ordenesAbiertas = listaOrdenes.filter((o) => (o.estado ?? 'Abierta') !== 'Cerrada').length;
+
+  const actividad = [
+    ...listaActas.map((a) => ({
+      clave: `a${a.id}`,
+      fecha: a.fecha,
+      titulo: `${codigoActa(a.id)} · ${a.tipo}`,
+      detalle: `${a.dispositivo} ${a.serie} · ${a.colaborador}`,
+      badge: <Badge tono={TONO_TIPO_ACTA[a.tipo]}>Acta</Badge>,
+    })),
+    ...listaOrdenes.map((o) => ({
+      clave: `o${o.id}`,
+      fecha: o.fecha,
+      titulo: `${codigoOrden(o.id)} · ${o.tipo}`,
+      detalle: o.equipo,
+      badge: <Badge tono={TONO_ESTADO_ORDEN[o.estado ?? 'Abierta']}>{o.estado ?? 'Abierta'}</Badge>,
+    })),
+  ]
+    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    .slice(0, 6);
+
+  const reiniciarDemo = () => {
+    restablecerDemo();
+    sesion.clear();
+    window.location.hash = '#/login';
+    window.location.reload();
+  };
 
   return (
-    <div className="min-h-[calc(100vh-73px)] bg-slate-950 text-slate-100 p-6 md:p-8">
-      {/* Banner de Bienvenida */}
-      <section className="bg-linear-to-r from-emerald-950 via-slate-900 to-slate-900 border border-emerald-900/50 rounded-2xl p-6 md:p-8 shadow-xl mb-8">
-        <div className="max-w-3xl">
+    <>
+      <Page>
+        <section className="bg-linear-to-r from-brand-900 to-brand-700 rounded-2xl p-6 md:p-8 shadow-md">
           <h1 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight">
-            Bienvenido, <span className="text-emerald-400">{usuarioActual}</span>
+            Bienvenido, <span className="text-accent-400">{user.nombre}</span>
           </h1>
-          <p className="text-slate-400 mt-2 text-sm md:text-base">
-            Panel de control general de inventario y soporte técnico en <span className="text-amber-400 font-semibold">CuescoIT PALMA</span>.
+          <p className="text-brand-100 mt-2 text-sm md:text-base">
+            Panel de control de inventario y soporte técnico en <span className="text-white font-semibold">CuescoIT PALMA</span>.
           </p>
-        </div>
-      </section>
+        </section>
 
-      {/* Tarjetas de Navegación Principal */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {/* Tarjeta Gestión de Actas */}
-        <div 
-          onClick={() => onNavigate('actas')}
-          className="group bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer flex flex-col justify-between"
-        >
-          <div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-xl font-bold mb-4 group-hover:scale-110 transition-transform">
-              📄
-            </div>
-            <h2 className="text-xl font-bold text-white group-hover:text-emerald-400 transition-colors">
-              Gestión de Actas
-            </h2>
-            <p className="text-slate-400 text-sm mt-2 leading-relaxed">
-              Registra la entrega, devolución o préstamo temporal de equipos informáticos en la planta.
-            </p>
-          </div>
-          <div className="mt-6 flex items-center text-sm font-semibold text-emerald-400 group-hover:translate-x-1 transition-transform">
-            Ir a Actas &rarr;
-          </div>
-        </div>
+        <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Stat etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" />
+          <Stat etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" />
+          <Stat etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} />
+          <Stat etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} />
+        </section>
 
-        {/* Tarjeta Mantenimientos */}
-        <div 
-          onClick={() => onNavigate('mantenimientos')}
-          className="group bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/50 rounded-2xl p-6 transition-all duration-300 shadow-lg hover:shadow-2xl cursor-pointer flex flex-col justify-between"
-        >
-          <div>
-            <div className="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-xl font-bold mb-4 group-hover:scale-110 transition-transform">
-              🔧
+        {listaEquipos.length > 0 && (
+          <Card>
+            <h2 className="text-lg font-bold text-ink mb-4">Estado del inventario</h2>
+            <div className="flex h-3 rounded-full overflow-hidden bg-page border border-line" role="img" aria-label="Distribución de equipos por estado">
+              {porEstado.map((p) => (
+                <div key={p.estado} className={COLOR_ESTADO[p.estado]} style={{ width: `${(p.total / listaEquipos.length) * 100}%` }} />
+              ))}
             </div>
-            <h2 className="text-xl font-bold text-white group-hover:text-amber-400 transition-colors">
-              Mantenimientos
-            </h2>
-            <p className="text-slate-400 text-sm mt-2 leading-relaxed">
-              Consulta y administra las órdenes de servicio preventivo y correctivo de los equipos.
-            </p>
+            <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
+              {porEstado.map((p) => (
+                <li key={p.estado} className="flex items-center gap-2">
+                  <span className={`w-2.5 h-2.5 rounded-full ${COLOR_ESTADO[p.estado]}`} />
+                  {p.estado}: <strong className="text-ink">{p.total}</strong>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          {ACCESOS.map((a) => (
+            <button
+              key={a.ruta}
+              type="button"
+              onClick={() => onNavigate(a.ruta)}
+              className="group text-left bg-surface border border-line hover:border-brand-600 rounded-2xl p-6 transition-all duration-200 shadow-sm hover:shadow-md flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              <div>
+                <div className="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform" aria-hidden="true">
+                  {a.icono}
+                </div>
+                <h2 className="text-xl font-bold text-ink">{a.titulo}</h2>
+                <p className="text-ink-soft text-sm mt-2 leading-relaxed">{a.texto}</p>
+              </div>
+              <span className={`mt-6 text-sm font-semibold ${a.color} group-hover:translate-x-1 transition-transform`}>Abrir &rarr;</span>
+            </button>
+          ))}
+        </section>
+
+        <Card>
+          <h2 className="text-lg font-bold text-ink mb-4">Actividad reciente</h2>
+          {actividad.length === 0 ? (
+            <p className="text-sm text-ink-soft">Aún no hay actividad registrada.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {actividad.map((a) => (
+                <li key={a.clave} className="py-3 flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">{a.titulo}</p>
+                    <p className="text-xs text-ink-soft truncate">{a.detalle}</p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs text-ink-muted hidden sm:inline">{fmt(a.fecha)}</span>
+                    {a.badge}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        {user.rol === 'admin' && (
+          <div className="text-center">
+            <Button variante="fantasma" tamano="sm" onClick={() => setConfirmarReset(true)}>
+              Restablecer datos de demostración
+            </Button>
           </div>
-          <div className="mt-6 flex items-center text-sm font-semibold text-amber-400 group-hover:translate-x-1 transition-transform">
-            Ir a Mantenimientos &rarr;
-          </div>
-        </div>
-      </section>
-    </div>
+        )}
+      </Page>
+
+      <ConfirmModal
+        abierto={confirmarReset}
+        titulo="Restablecer datos de demostración"
+        mensaje="Se borrarán los equipos, actas, órdenes y usuarios creados en este navegador y se cargarán los datos de ejemplo. Tendrás que iniciar sesión de nuevo."
+        textoConfirmar="Restablecer"
+        onConfirmar={reiniciarDemo}
+        onCancelar={() => setConfirmarReset(false)}
+      />
+    </>
   );
 }

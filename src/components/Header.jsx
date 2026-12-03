@@ -14,7 +14,7 @@ const ENLACES_INTERNOS = [
 
 // Encabezado único de toda la aplicación (público e interno): mismo diseño en todas las páginas,
 // solo cambian los enlaces y el bloque de usuario según haya sesión o no.
-export default function Header({ currentRoute, user, onNavigate, onLogout }) {
+export default function Header({ currentRoute, user, onNavigate, onLogout, onAccesibilidad, accesibilidadAbierta }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const enlaces = user ? ENLACES_INTERNOS : ENLACES_PUBLICOS;
 
@@ -44,11 +44,25 @@ export default function Header({ currentRoute, user, onNavigate, onLogout }) {
         </nav>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onAccesibilidad}
+            aria-label="Opciones de accesibilidad"
+            aria-haspopup="dialog"
+            aria-expanded={!!accesibilidadAbierta}
+            title="Accesibilidad"
+            className="p-1.5 rounded-lg text-brand-100 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+          >
+            <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="4.5" r="1.8" />
+              <path d="M4.5 8.5l7.5 1.2 7.5-1.2M12 9.7V15m0 0l-3 5.5M12 15l3 5.5" />
+            </svg>
+          </button>
           {user ? (
             <>
               <div className="hidden sm:block text-right leading-tight">
                 <p className="text-xs text-white font-semibold">{user.nombre}</p>
-                <p className="text-[11px] text-brand-200">{ROLES[user.rol] ?? user.rol}</p>
+                <p className="text-[0.6875rem] text-brand-200">{ROLES[user.rol] ?? user.rol}</p>
               </div>
               <Button variante="claro" tamano="sm" onClick={onLogout}>
                 Cerrar sesión

@@ -29,7 +29,7 @@ export default function Modal({ abierto, titulo, onCerrar, ancho = 'max-w-lg', c
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
     >
       <div

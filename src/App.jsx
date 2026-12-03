@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import ToastProvider from './components/ui/ToastProvider';
@@ -11,6 +11,7 @@ import Equipos from './pages/Equipos';
 import Actas from './pages/Actas';
 import Mantenimientos from './pages/Mantenimientos';
 import { useRoute } from './hooks/useRoute';
+import PanelAccesibilidad from './components/PanelAccesibilidad';
 import { sesion } from './utils/store';
 
 // publica: visible sin sesión · invitado: solo para quien aún no inició sesión
@@ -36,6 +37,9 @@ function resolverRuta(ruta, user) {
 export default function App() {
   const [ruta, navegar] = useRoute();
   const [user, setUser] = useState(() => sesion.get());
+  const [panelAbierto, setPanelAbierto] = useState(false);
+  const botonPanel = useRef(null);
+  const contenido = useRef(null);
 
   const destino = resolverRuta(ruta, user);
   const { Pagina, titulo } = RUTAS[destino];
@@ -61,12 +65,30 @@ export default function App() {
     navegar('home');
   };
 
+  const alternarPanel = (e) => {
+    botonPanel.current = e?.currentTarget ?? botonPanel.current;
+    setPanelAbierto((v) => !v);
+  };
+  const cerrarPanel = () => {
+    setPanelAbierto(false);
+    botonPanel.current?.focus();
+  };
+
   // Estructura única para todas las páginas: Header + contenido + Footer.
   return (
     <ToastProvider>
       <div className="min-h-screen flex flex-col bg-page text-ink">
-        <Header currentRoute={destino} user={user} onNavigate={navegar} onLogout={cerrar} />
-        <main className="flex-1">
+        {/* Primer elemento al navegar con teclado: salta el encabezado (no usa #ancla porque la ruta vive en el hash) */}
+        <button
+          type="button"
+          onClick={() => contenido.current?.focus()}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:bg-accent-400 focus:text-brand-950 focus:font-bold focus:px-4 focus:py-2 focus:rounded-lg focus:shadow-lg"
+        >
+          Saltar al contenido
+        </button>
+        <Header currentRoute={destino} user={user} onNavigate={navegar} onLogout={cerrar} onAccesibilidad={alternarPanel} accesibilidadAbierta={panelAbierto} />
+        <PanelAccesibilidad abierto={panelAbierto} onCerrar={cerrarPanel} />
+        <main ref={contenido} tabIndex={-1} className="flex-1 focus:outline-none">
           <Pagina user={user} onNavigate={navegar} onLogin={iniciar} />
         </main>
         <Footer user={user} onNavigate={navegar} />

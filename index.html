@@ -9,6 +9,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
+    <!-- Aplica el tema guardado antes de pintar, para que no parpadee entre claro y oscuro -->
+    <script>
+      try {
+        var a = JSON.parse(localStorage.getItem('cuescoit-accesibilidad')) || {};
+        var oscuro = a.tema === 'oscuro' || (a.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+        if (a.texto) document.documentElement.dataset.texto = a.texto;
+      } catch (e) {}
+    </script>
     <title>CuescoIT PALMA · Control e Inventario Técnico</title>
   </head>
   <body>

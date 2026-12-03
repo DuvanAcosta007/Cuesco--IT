@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import ToastProvider from './components/ui/ToastProvider';
-import Home from './pages/Home';
-import Login from './pages/Login';
-import Registro from './pages/Registro';
-import ResetPassword from './pages/ResetPassword';
-import Dashboard from './pages/Dashboard';
-import Equipos from './pages/Equipos';
-import Actas from './pages/Actas';
-import Mantenimientos from './pages/Mantenimientos';
+import { cargadores } from './paginas';
 import { useRoute } from './hooks/useRoute';
 import PanelAccesibilidad from './components/PanelAccesibilidad';
 import { sesion } from './utils/store';
+
+// Cada página se carga bajo demanda; la pantalla de carga inicial las precarga todas (ver paginas.js).
+const Home = lazy(cargadores.home);
+const Login = lazy(cargadores.login);
+const Registro = lazy(cargadores.registro);
+const ResetPassword = lazy(cargadores['reset-password']);
+const Dashboard = lazy(cargadores.dashboard);
+const Equipos = lazy(cargadores.equipos);
+const Actas = lazy(cargadores.actas);
+const Mantenimientos = lazy(cargadores.mantenimientos);
 
 // publica: visible sin sesión · invitado: solo para quien aún no inició sesión
 const RUTAS = {
@@ -89,7 +92,9 @@ export default function App() {
         <Header currentRoute={destino} user={user} onNavigate={navegar} onLogout={cerrar} onAccesibilidad={alternarPanel} accesibilidadAbierta={panelAbierto} />
         <PanelAccesibilidad abierto={panelAbierto} onCerrar={cerrarPanel} />
         <main ref={contenido} tabIndex={-1} className="flex-1 focus:outline-none">
-          <Pagina user={user} onNavigate={navegar} onLogin={iniciar} />
+          <Suspense fallback={null}>
+            <Pagina user={user} onNavigate={navegar} onLogin={iniciar} />
+          </Suspense>
         </main>
         <Footer user={user} onNavigate={navegar} />
       </div>

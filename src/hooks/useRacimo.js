@@ -11,8 +11,23 @@ export const reducirMovimiento = () =>
 
 // Para las páginas con formulario visible desde el primer momento (Registro, Recuperar acceso):
 // el racimo cae solo, sin bloquear el formulario. Con movimiento reducido ya está en el suelo.
+// Si la pantalla de carga inicial todavía está tapando la página, espera a que se vaya para
+// que la caída se vea completa.
+const hayPantallaDeCarga = () => typeof document !== 'undefined' && !!document.getElementById('preloader');
+
 export function useRacimoAutomatico() {
-  const [estado, setEstado] = useState(() => (reducirMovimiento() ? 'revelado' : 'cayendo'));
+  const [estado, setEstado] = useState(() => {
+    if (reducirMovimiento()) return 'revelado';
+    return hayPantallaDeCarga() ? 'colgado' : 'cayendo';
+  });
+
+  useEffect(() => {
+    if (estado !== 'colgado') return undefined;
+    const t = setInterval(() => {
+      if (!hayPantallaDeCarga()) setEstado('cayendo');
+    }, 100);
+    return () => clearInterval(t);
+  }, [estado]);
 
   useEffect(() => {
     if (estado !== 'cayendo') return undefined;

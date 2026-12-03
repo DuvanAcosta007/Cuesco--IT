@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
-import Stat from '../components/ui/Stat';
 import Button from '../components/ui/Button';
 import logoEstero from '../assets/logo-estero.webp';
 import Aparecer from '../components/ui/Aparecer';
 import Badge from '../components/ui/Badge';
+import Indicadores from '../components/ui/Indicadores';
+import ListaActividad from '../components/ui/ListaActividad';
+import ConCarga from '../components/ui/ConCarga';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { equipos, actas, ordenes, restablecerDemo } from '../services/data';
-import { ESTADOS_EQUIPO, TONO_TIPO_ACTA, TONO_ESTADO_ORDEN } from '../utils/constants';
-import { codigoActa, codigoOrden, fmt } from '../utils/helpers';
+import { ESTADOS_EQUIPO, TONO_TIPO_ACTA } from '../utils/constants';
+import { estadoDe } from '../utils/helpers';
+import { itemActa, itemOrden, masRecientePrimero } from '../utils/actividad';
 import { sesion } from '../utils/store';
-import { useCarga } from '../hooks/useCarga';
-import CargandoPagina from '../components/ui/CargandoPagina';
 import { useVisible } from '../hooks/useVisible';
 
 // Barra de estado del inventario: se llena cuando llega a la pantalla
@@ -40,9 +41,8 @@ const ACCESOS = [
   { ruta: 'mantenimientos', icono: '🔧', titulo: 'Mantenimientos', texto: 'Órdenes de servicio preventivo y correctivo.', color: 'text-accent-700' },
 ];
 
-export default function Dashboard({ user, onNavigate }) {
+function DashboardContenido({ user, onNavigate }) {
   const [confirmarReset, setConfirmarReset] = useState(false);
-  const cargando = useCarga();
 
   const listaEquipos = equipos.listar();
   const listaActas = actas.listar();
@@ -53,25 +53,15 @@ export default function Dashboard({ user, onNavigate }) {
     total: listaEquipos.filter((e) => e.estado === estado).length,
   }));
   const actasPendientes = listaActas.filter((a) => !a.firmada).length;
-  const ordenesAbiertas = listaOrdenes.filter((o) => (o.estado ?? 'Abierta') !== 'Cerrada').length;
+  const ordenesAbiertas = listaOrdenes.filter((o) => estadoDe(o) !== 'Cerrada').length;
 
   const actividad = [
-    ...listaActas.map((a) => ({
-      clave: `a${a.id}`,
-      fecha: a.fecha,
-      titulo: `${codigoActa(a.id)} · ${a.tipo}`,
-      detalle: `${a.dispositivo} ${a.serie} · ${a.colaborador}`,
-      badge: <Badge tono={TONO_TIPO_ACTA[a.tipo]}>Acta</Badge>,
-    })),
-    ...listaOrdenes.map((o) => ({
-      clave: `o${o.id}`,
-      fecha: o.fecha,
-      titulo: `${codigoOrden(o.id)} · ${o.tipo}`,
-      detalle: o.equipo,
-      badge: <Badge tono={TONO_ESTADO_ORDEN[o.estado ?? 'Abierta']}>{o.estado ?? 'Abierta'}</Badge>,
-    })),
+    ...listaActas.map((a) =>
+      itemActa(a, { detalle: `${a.dispositivo} ${a.serie} · ${a.colaborador}`, badge: <Badge tono={TONO_TIPO_ACTA[a.tipo]}>Acta</Badge> }),
+    ),
+    ...listaOrdenes.map((o) => itemOrden(o, o.equipo)),
   ]
-    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    .sort(masRecientePrimero)
     .slice(0, 6);
 
   const reiniciarDemo = () => {
@@ -80,8 +70,6 @@ export default function Dashboard({ user, onNavigate }) {
     window.location.hash = '#/login';
     window.location.reload();
   };
-
-  if (cargando) return <CargandoPagina banner indicadores filtros={false} tarjetas />;
 
   return (
     <>
@@ -107,12 +95,14 @@ export default function Dashboard({ user, onNavigate }) {
           </div>
         </section>
 
-        <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat retraso={0} etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" />
-          <Stat retraso={1} etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" />
-          <Stat retraso={2} etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} />
-          <Stat retraso={3} etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} />
-        </section>
+        <Indicadores
+          items={[
+            { etiqueta: 'Equipos registrados', valor: listaEquipos.length, detalle: `${porEstado[0].total} disponibles`, acento: 'verde' },
+            { etiqueta: 'En mantenimiento', valor: porEstado[2].total, detalle: 'Fuera de servicio por ahora', acento: 'ambar' },
+            { etiqueta: 'Actas por firmar', valor: actasPendientes, detalle: `${listaActas.length} actas en total`, acento: actasPendientes ? 'ambar' : 'verde' },
+            { etiqueta: 'Órdenes abiertas', valor: ordenesAbiertas, detalle: `${listaOrdenes.length} órdenes en total`, acento: ordenesAbiertas ? 'rojo' : 'verde' },
+          ]}
+        />
 
         {listaEquipos.length > 0 && (
           <Card>
@@ -155,20 +145,7 @@ export default function Dashboard({ user, onNavigate }) {
           {actividad.length === 0 ? (
             <p className="text-sm text-ink-soft">Aún no hay actividad registrada.</p>
           ) : (
-            <ul className="divide-y divide-line">
-              {actividad.map((a) => (
-                <li key={a.clave} className="py-3 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">{a.titulo}</p>
-                    <p className="text-xs text-ink-soft truncate">{a.detalle}</p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs text-ink-muted hidden sm:inline">{fmt(a.fecha)}</span>
-                    {a.badge}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <ListaActividad items={actividad} fechaAparte />
           )}
         </Card>
 
@@ -190,5 +167,13 @@ export default function Dashboard({ user, onNavigate }) {
         onCancelar={() => setConfirmarReset(false)}
       />
     </>
+  );
+}
+
+export default function Dashboard(props) {
+  return (
+    <ConCarga esqueleto={{ banner: true, indicadores: true, filtros: false, tarjetas: true }}>
+      <DashboardContenido {...props} />
+    </ConCarga>
   );
 }

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
-import Stat from '../components/ui/Stat';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
@@ -10,16 +9,17 @@ import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { cambiarEstadoOrden, editarOrden, eliminarOrden, equipos, ordenes, registrarOrden } from '../services/data';
 import { ESTADOS_ORDEN, TIPOS_ORDEN, TONO_ESTADO_ORDEN, TONO_TIPO_ORDEN } from '../utils/constants';
-import { codigoEquipo, codigoOrden, coincide, exportarCSV, fmt } from '../utils/helpers';
+import { codigoEquipo, codigoOrden, coincide, estadoDe, exportarCSV, fmt } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 import { useVisible } from '../hooks/useVisible';
-import { useCarga } from '../hooks/useCarga';
-import CargandoPagina from '../components/ui/CargandoPagina';
+import ConCarga from '../components/ui/ConCarga';
+import Indicadores from '../components/ui/Indicadores';
+import BarraFiltros from '../components/ui/BarraFiltros';
+import PieFormulario from '../components/ui/PieFormulario';
+import SelectorEquipo from '../components/SelectorEquipo';
+import { useFormulario } from '../hooks/useFormulario';
 
 const FORM_VACIO = { equipoId: '', tipo: TIPOS_ORDEN[0], desc: '' };
-
-// Las órdenes antiguas no tenían estado: se consideran abiertas.
-const estadoDe = (o) => o.estado ?? 'Abierta';
 
 const SIGUIENTE = {
   Abierta: { estado: 'En proceso', texto: 'Iniciar' },
@@ -54,9 +54,8 @@ function MantenimientosContenido({ user }) {
   const [filtroTipo, setFiltroTipo] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('');
 
-  const [form, setForm] = useState(null);
+  const { form, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [editandoId, setEditandoId] = useState(null);
-  const [errores, setErrores] = useState({});
   const [porEliminar, setPorEliminar] = useState(null);
 
   const refrescar = () => setLista(ordenes.listar());
@@ -80,19 +79,12 @@ function MantenimientosContenido({ user }) {
 
   const abrirNueva = () => {
     setEditandoId(null);
-    setErrores({});
-    setForm(FORM_VACIO);
+    abrir(FORM_VACIO);
   };
 
   const abrirEditar = (orden) => {
     setEditandoId(orden.id);
-    setErrores({});
-    setForm({ equipoId: String(orden.equipoId ?? ''), tipo: orden.tipo, desc: orden.desc });
-  };
-
-  const cambiar = (campo) => (e) => {
-    setForm({ ...form, [campo]: e.target.value });
-    setErrores({ ...errores, [campo]: undefined });
+    abrir({ equipoId: String(orden.equipoId ?? ''), tipo: orden.tipo, desc: orden.desc });
   };
 
   const guardar = (e) => {
@@ -116,7 +108,7 @@ function MantenimientosContenido({ user }) {
       }
       notificar(`Orden ${codigoOrden(res.orden.id)} creada. El equipo pasa a "En mantenimiento".`, 'exito');
     }
-    setForm(null);
+    cerrar();
     refrescar();
   };
 
@@ -161,12 +153,14 @@ function MantenimientosContenido({ user }) {
           </Button>
         </PageHeader>
 
-        <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat retraso={0} etiqueta="Abiertas" valor={abiertas} acento={abiertas ? 'ambar' : 'verde'} detalle="Sin iniciar" />
-          <Stat retraso={1} etiqueta="En proceso" valor={enProceso} acento="azul" detalle="Con técnico trabajando" />
-          <Stat retraso={2} etiqueta="Cerradas" valor={cerradas} acento="verde" detalle={`de ${total} órdenes`} />
-          <Stat retraso={3} etiqueta="Preventivos" valor={total ? `${Math.round((preventivos / total) * 100)}%` : '—'} detalle={`${preventivos} preventivos · ${total - preventivos} correctivos`} />
-        </section>
+        <Indicadores
+          items={[
+            { etiqueta: 'Abiertas', valor: abiertas, acento: abiertas ? 'ambar' : 'verde', detalle: 'Sin iniciar' },
+            { etiqueta: 'En proceso', valor: enProceso, acento: 'azul', detalle: 'Con técnico trabajando' },
+            { etiqueta: 'Cerradas', valor: cerradas, acento: 'verde', detalle: `de ${total} órdenes` },
+            { etiqueta: 'Preventivos', valor: total ? `${Math.round((preventivos / total) * 100)}%` : '—', detalle: `${preventivos} preventivos · ${total - preventivos} correctivos` },
+          ]}
+        />
 
         <Card>
           <div className="flex justify-between items-center mb-3">
@@ -179,17 +173,15 @@ function MantenimientosContenido({ user }) {
           <BarraAvance porcentaje={porcentajeCierre} />
         </Card>
 
-        <Card className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5">
-          <Input label="Buscar" type="search" placeholder="Orden, equipo, serie, descripción…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-          <Input as="select" label="Tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
-            <option value="">Todos</option>
-            {TIPOS_ORDEN.map((t) => <option key={t}>{t}</option>)}
-          </Input>
-          <Input as="select" label="Estado" value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
-            <option value="">Todos</option>
-            {ESTADOS_ORDEN.map((s) => <option key={s}>{s}</option>)}
-          </Input>
-        </Card>
+        <BarraFiltros
+          busqueda={busqueda}
+          onBusqueda={setBusqueda}
+          placeholder="Orden, equipo, serie, descripción…"
+          filtros={[
+            { etiqueta: 'Tipo', valor: filtroTipo, onCambiar: setFiltroTipo, opciones: TIPOS_ORDEN },
+            { etiqueta: 'Estado', valor: filtroEstado, onCambiar: setFiltroEstado, opciones: ESTADOS_ORDEN },
+          ]}
+        />
 
         <div>
           <h2 className="text-xl font-bold text-ink mb-4">Órdenes registradas</h2>
@@ -237,28 +229,32 @@ function MantenimientosContenido({ user }) {
         </div>
       </Page>
 
-      <Modal abierto={form !== null} titulo={editandoId ? `Editar ${codigoOrden(editandoId)}` : 'Nueva orden de servicio'} onCerrar={() => setForm(null)}>
+      <Modal abierto={form !== null} titulo={editandoId ? `Editar ${codigoOrden(editandoId)}` : 'Nueva orden de servicio'} onCerrar={cerrar}>
         {form && (
           <form onSubmit={guardar} className="space-y-4" noValidate>
             {!editandoId && (
-              <Input as="select" label="Equipo o dispositivo" value={form.equipoId} onChange={cambiar('equipoId')} error={errores.equipoId}>
-                <option value="">{equiposActivos.length ? 'Selecciona un equipo…' : 'No hay equipos registrados'}</option>
-                {equiposActivos.map((eq) => (
-                  <option key={eq.id} value={eq.id}>
-                    {codigoEquipo(eq.id)} · {eq.tipo} {eq.marca} {eq.modelo} ({eq.area})
-                  </option>
-                ))}
-              </Input>
+              <SelectorEquipo
+                label="Equipo o dispositivo"
+                value={form.equipoId}
+                onChange={cambiar('equipoId')}
+                error={errores.equipoId}
+                equipos={equiposActivos}
+                detalle={(eq) => eq.area}
+                vacio="No hay equipos registrados"
+              />
             )}
-            <Input as="select" label="Tipo de mantenimiento" value={form.tipo} onChange={cambiar('tipo')}>
-              <option value="Preventivo">Preventivo programado</option>
-              <option value="Correctivo">Correctivo urgente</option>
-            </Input>
+            <Input
+              as="select"
+              label="Tipo de mantenimiento"
+              value={form.tipo}
+              onChange={cambiar('tipo')}
+              opciones={[
+                { valor: 'Preventivo', texto: 'Preventivo programado' },
+                { valor: 'Correctivo', texto: 'Correctivo urgente' },
+              ]}
+            />
             <Input as="textarea" rows="3" label="Descripción de la novedad" value={form.desc} onChange={cambiar('desc')} error={errores.desc} required />
-            <div className="flex items-center gap-3 pt-4 border-t border-line">
-              <Button variante="secundario" onClick={() => setForm(null)} className="flex-1">Cancelar</Button>
-              <Button type="submit" className="flex-1">{editandoId ? 'Guardar cambios' : 'Guardar orden'}</Button>
-            </div>
+            <PieFormulario onCancelar={cerrar} textoGuardar={editandoId ? 'Guardar cambios' : 'Guardar orden'} />
           </form>
         )}
       </Modal>
@@ -275,9 +271,10 @@ function MantenimientosContenido({ user }) {
   );
 }
 
-// Al entrar se muestra un esqueleto de carga (igual que en el Dashboard) y luego el contenido.
-export default function Mantenimientos({ user }) {
-  const cargando = useCarga();
-  if (cargando) return <CargandoPagina indicadores tarjetas />;
-  return <MantenimientosContenido {...{ user }} />;
+export default function Mantenimientos(props) {
+  return (
+    <ConCarga esqueleto={{ indicadores: true, tarjetas: true }}>
+      <MantenimientosContenido {...props} />
+    </ConCarga>
+  );
 }

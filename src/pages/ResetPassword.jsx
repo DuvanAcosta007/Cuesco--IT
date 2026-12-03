@@ -1,27 +1,28 @@
-import { useState } from 'react';
 import AuthCard from '../components/ui/AuthCard';
 import EscenaPalma from '../components/EscenaPalma';
 import { useRacimoAutomatico } from '../hooks/useRacimo';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
-import { restablecerClave, MIN_CLAVE } from '../services/auth';
+import CamposClave from '../components/CamposClave';
+import { restablecerClave, errorConfirmacion } from '../services/auth';
 import { useToast } from '../hooks/useToast';
+import { useFormulario } from '../hooks/useFormulario';
+
+const VACIO = { cedula: '', clave: '', confirmar: '' };
 
 export default function ResetPassword({ onNavigate }) {
-  const [cedula, setCedula] = useState('');
-  const [clave, setClave] = useState('');
-  const [confirmar, setConfirmar] = useState('');
-  const [errores, setErrores] = useState({});
+  const { form, errores, setErrores, cambiar } = useFormulario(VACIO);
   const { notificar } = useToast();
   const estadoRacimo = useRacimoAutomatico();
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (clave !== confirmar) {
-      setErrores({ confirmar: 'Las contraseñas no coinciden.' });
+    const sinCoincidir = errorConfirmacion(form.clave, form.confirmar);
+    if (sinCoincidir) {
+      setErrores(sinCoincidir);
       return;
     }
-    const res = restablecerClave(cedula, clave);
+    const res = restablecerClave(form.cedula, form.clave);
     if (!res.ok) {
       setErrores({ [res.campo]: res.error });
       return;
@@ -36,31 +37,13 @@ export default function ResetPassword({ onNavigate }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Cédula registrada"
-            value={cedula}
-            onChange={(e) => { setCedula(e.target.value); setErrores({ ...errores, cedula: undefined }); }}
+            value={form.cedula}
+            onChange={cambiar('cedula')}
             error={errores.cedula}
             inputMode="numeric"
             required
           />
-          <Input
-            label="Nueva contraseña"
-            type="password"
-            value={clave}
-            onChange={(e) => { setClave(e.target.value); setErrores({ ...errores, clave: undefined }); }}
-            error={errores.clave}
-            autoComplete="new-password"
-            placeholder={`Mínimo ${MIN_CLAVE} caracteres`}
-            required
-          />
-          <Input
-            label="Confirmar contraseña"
-            type="password"
-            value={confirmar}
-            onChange={(e) => { setConfirmar(e.target.value); setErrores({ ...errores, confirmar: undefined }); }}
-            error={errores.confirmar}
-            autoComplete="new-password"
-            required
-          />
+          <CamposClave form={form} errores={errores} cambiar={cambiar} etiqueta="Nueva contraseña" />
 
           <Button type="submit" className="w-full">
             Actualizar contraseña

@@ -6,6 +6,10 @@ import { sha256 } from '../utils/hash';
 const hashClave = (usuario, clave) => sha256(`${usuario.toLowerCase()}:${clave}`);
 const MIN_CLAVE = 6;
 
+// Comprobación común de Registro y Recuperar acceso. Devuelve los errores por campo, o null si coinciden.
+export const errorConfirmacion = (clave, confirmar) =>
+  clave === confirmar ? null : { confirmar: 'Las contraseñas no coinciden.' };
+
 const sinClave = ({ id, nombre, usuario, cargo, rol }) => ({ id, nombre, usuario, cargo, rol });
 
 const buscar = (identificador) => {

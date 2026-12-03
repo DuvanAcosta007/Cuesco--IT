@@ -2,21 +2,16 @@ import { useState } from 'react';
 import Logo from './Logo';
 import Button from './ui/Button';
 import { ROLES } from '../utils/constants';
+import { MODULOS } from '../utils/navegacion';
 
 const ENLACES_PUBLICOS = [{ ruta: 'home', texto: 'Inicio' }];
 
-const ENLACES_INTERNOS = [
-  { ruta: 'dashboard', texto: 'Dashboard' },
-  { ruta: 'equipos', texto: 'Equipos' },
-  { ruta: 'actas', texto: 'Actas' },
-  { ruta: 'mantenimientos', texto: 'Mantenimientos' },
-];
 
 // Encabezado único de toda la aplicación (público e interno): mismo diseño en todas las páginas,
 // solo cambian los enlaces y el bloque de usuario según haya sesión o no.
 export default function Header({ currentRoute, user, onNavigate, onLogout, onAccesibilidad, accesibilidadAbierta }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const enlaces = user ? ENLACES_INTERNOS : ENLACES_PUBLICOS;
+  const enlaces = user ? MODULOS : ENLACES_PUBLICOS;
 
   const ir = (ruta) => {
     setMenuAbierto(false);

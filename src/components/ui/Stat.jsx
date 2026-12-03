@@ -6,9 +6,9 @@ const ACENTOS = {
   neutro: 'text-ink',
 };
 
-export default function Stat({ etiqueta, valor, detalle, acento = 'neutro' }) {
+export default function Stat({ etiqueta, valor, detalle, acento = 'neutro', className = '', ...props }) {
   return (
-    <div className="bg-surface border border-line rounded-2xl p-5 shadow-sm">
+    <div className={`bg-surface border border-line rounded-2xl p-5 tarjeta-viva ${className}`} {...props}>
       <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">{etiqueta}</p>
       <p className={`mt-2 text-3xl font-extrabold ${ACENTOS[acento]}`}>{valor}</p>
       {detalle && <p className="mt-1 text-xs text-ink-muted">{detalle}</p>}

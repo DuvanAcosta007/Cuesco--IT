@@ -64,7 +64,7 @@ export default function Dashboard({ user, onNavigate }) {
 
   useEffect(() => {
     if (!cargando) return undefined;
-    const t = setTimeout(() => setCargando(false), 900);
+    const t = setTimeout(() => setCargando(false), 1800);
     return () => clearTimeout(t);
   }, [cargando]);
 

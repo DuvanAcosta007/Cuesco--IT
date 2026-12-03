@@ -3,7 +3,7 @@ import { useVisible } from '../../hooks/useVisible';
 import { reducirMovimiento } from '../../hooks/useRacimo';
 
 // Número que sube de 0 hasta su valor cuando se ve en pantalla.
-export default function Contador({ valor, duracion = 900 }) {
+export default function Contador({ valor, duracion = 2000 }) {
   const [ref, visible] = useVisible({ umbral: 0.4 });
   const [mostrado, setMostrado] = useState(() => (reducirMovimiento() ? valor : 0));
 

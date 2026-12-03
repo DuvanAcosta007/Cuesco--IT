@@ -106,7 +106,7 @@ export default function Login({ onNavigate, onLogin }) {
         <div className="grid">
           <div
             inert={!esperando}
-            className={`col-start-1 row-start-1 self-center text-center md:text-left transition-all duration-700 ${
+            className={`col-start-1 row-start-1 self-start md:self-center text-center md:text-left transition-all duration-700 ${
               esperando ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4 pointer-events-none'
             }`}
           >

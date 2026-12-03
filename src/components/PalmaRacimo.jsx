@@ -15,7 +15,7 @@ export default function PalmaRacimo({ estado, className = '' }) {
   const mov = moviendo ? 'palma-sacude' : 'palma-brisa';
 
   return (
-    <svg viewBox="0 0 420 520" className={className} role="presentation" aria-hidden="true" focusable="false">
+    <svg viewBox="0 -60 420 580" className={className} role="presentation" aria-hidden="true" focusable="false">
       <defs>
         <radialGradient id={`${id}-halo`} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#f7fee7" stopOpacity="0.96" />
@@ -29,7 +29,7 @@ export default function PalmaRacimo({ estado, className = '' }) {
       </defs>
 
       {/* Disco de luz detrás de la palma */}
-      <circle cx="210" cy="280" r="200" fill={`url(#${id}-halo)`} />
+      <circle cx="210" cy="235" r="205" fill={`url(#${id}-halo)`} />
 
       {/* Suelo (parte de atrás) */}
       <ellipse cx="210" cy="492" rx="195" ry="22" fill="#3f2f1d" />
@@ -37,7 +37,8 @@ export default function PalmaRacimo({ estado, className = '' }) {
 
       {/* Palma */}
       <g className={mov}>
-        <image href={palma} x="40" y="92" width="340" height="375" preserveAspectRatio="xMidYMid meet" />
+        {/* Más alta que ancha: se estira a propósito (preserveAspectRatio="none") */}
+        <image href={palma} x="20" y="-3" width="380" height="470" preserveAspectRatio="none" />
       </g>
 
       {/* Tierra al pie del tronco y suelo delantero */}
@@ -47,7 +48,7 @@ export default function PalmaRacimo({ estado, className = '' }) {
       {/* Racimo: cuelga en la copa y cae al suelo */}
       <g className={mov}>
         <g className={estado === 'cayendo' ? 'racimo-cae' : estado === 'revelado' ? 'racimo-suelo' : ''}>
-          <image href={racimo} x="164" y="279" width="96" height="86" preserveAspectRatio="xMidYMid meet" />
+          <image href={racimo} x="164" y="240" width="96" height="86" preserveAspectRatio="xMidYMid meet" />
         </g>
       </g>
 

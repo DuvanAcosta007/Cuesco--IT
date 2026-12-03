@@ -15,7 +15,7 @@ export default function PalmaRacimo({ estado, className = '' }) {
   const mov = moviendo ? 'palma-sacude' : 'palma-brisa';
 
   return (
-    <svg viewBox="0 -60 420 580" className={className} role="presentation" aria-hidden="true" focusable="false">
+    <svg viewBox="0 -20 420 540" className={className} role="presentation" aria-hidden="true" focusable="false">
       <defs>
         <radialGradient id={`${id}-halo`} cx="0.5" cy="0.5" r="0.5">
           <stop offset="0" stopColor="#f7fee7" stopOpacity="0.96" />

@@ -1,9 +1,20 @@
 import Button from './ui/Button';
+import logoEstero from '../assets/logo-estero.webp';
 
 export default function Hero({ user, onNavigate }) {
   return (
     <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-150 flex flex-col justify-center py-16">
       <div className="max-w-140">
+        {/* La pantalla de carga inicial termina aquí: el logo se acomoda en este lugar (ver index.html) */}
+        <img
+          id="logo-hero"
+          src={logoEstero}
+          width="463"
+          height="140"
+          alt="Extractora El Estero. Transformando el campo en energía"
+          className="w-64 sm:w-80 h-auto mb-8"
+        />
+
         <span className="inline-block px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-800 bg-brand-100 border border-brand-200 rounded-md mb-4">
           CuescoIT PALMA
         </span>

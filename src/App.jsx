@@ -5,7 +5,13 @@ import ToastProvider from './components/ui/ToastProvider';
 import { cargadores } from './paginas';
 import { useRoute } from './hooks/useRoute';
 import PanelAccesibilidad from './components/PanelAccesibilidad';
+import PantallaCarga from './components/PantallaCarga';
+import { reducirMovimiento } from './hooks/useRacimo';
+import { omitirProximaCarga } from './hooks/useCarga';
 import { sesion } from './utils/store';
+
+// Tiempo que dura la animación del logo al iniciar sesión (ms)
+const DURACION_SPLASH = 4600;
 
 // Cada página se carga bajo demanda; la pantalla de carga inicial las precarga todas (ver paginas.js).
 const Home = lazy(cargadores.home);
@@ -41,6 +47,8 @@ export default function App() {
   const [ruta, navegar] = useRoute();
   const [user, setUser] = useState(() => sesion.get());
   const [panelAbierto, setPanelAbierto] = useState(false);
+  const [splash, setSplash] = useState(null); // null | 'activo' | 'saliendo' (animación al iniciar sesión)
+  const iniciando = useRef(false);
   const botonPanel = useRef(null);
   const contenido = useRef(null);
 
@@ -56,10 +64,22 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [destino, titulo]);
 
+  // Al iniciar sesión se repite la animación del logo y, al terminar, se entra al panel.
   const iniciar = (usuario) => {
-    sesion.set(usuario);
-    setUser(usuario);
-    navegar('dashboard');
+    if (iniciando.current) return;
+    iniciando.current = true;
+    setSplash('activo');
+    setTimeout(() => {
+      sesion.set(usuario);
+      omitirProximaCarga();
+      setUser(usuario);
+      navegar('dashboard');
+      setSplash('saliendo');
+      setTimeout(() => {
+        setSplash(null);
+        iniciando.current = false;
+      }, 450);
+    }, reducirMovimiento() ? 400 : DURACION_SPLASH);
   };
 
   const cerrar = () => {
@@ -91,6 +111,7 @@ export default function App() {
         </button>
         <Header currentRoute={destino} user={user} onNavigate={navegar} onLogout={cerrar} onAccesibilidad={alternarPanel} accesibilidadAbierta={panelAbierto} />
         <PanelAccesibilidad abierto={panelAbierto} onCerrar={cerrarPanel} />
+        {splash && <PantallaCarga saliendo={splash === 'saliendo'} etiqueta="Iniciando sesión" />}
         <main ref={contenido} tabIndex={-1} className="flex-1 focus:outline-none">
           <Suspense fallback={null}>
             <Pagina user={user} onNavigate={navegar} onLogin={iniciar} />

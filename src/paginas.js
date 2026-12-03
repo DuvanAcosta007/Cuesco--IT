@@ -4,6 +4,7 @@
 import palma from './assets/palma.webp';
 import racimo from './assets/racimo.webp';
 import fondoHome from './assets/home.jpg';
+import logoEstero from './assets/logo-estero.webp';
 
 export const cargadores = {
   home: () => import('./pages/Home'),
@@ -25,7 +26,7 @@ const imagen = (src) =>
 
 export function precargarTodo() {
   const modulos = Object.values(cargadores).map((cargar) => cargar().catch(() => {}));
-  const imagenes = [palma, racimo, fondoHome].map(imagen);
+  const imagenes = [palma, racimo, fondoHome, logoEstero].map(imagen);
   const fuentes = document.fonts?.ready?.catch(() => {}) ?? Promise.resolve();
   return Promise.all([...modulos, ...imagenes, fuentes]);
 }

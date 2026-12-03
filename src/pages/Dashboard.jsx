@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
 import Stat from '../components/ui/Stat';
@@ -10,7 +10,8 @@ import { equipos, actas, ordenes, restablecerDemo } from '../services/data';
 import { ESTADOS_EQUIPO, TONO_TIPO_ACTA, TONO_ESTADO_ORDEN } from '../utils/constants';
 import { codigoActa, codigoOrden, fmt } from '../utils/helpers';
 import { sesion } from '../utils/store';
-import { reducirMovimiento } from '../hooks/useRacimo';
+import { useCarga } from '../hooks/useCarga';
+import CargandoPagina from '../components/ui/CargandoPagina';
 import { useVisible } from '../hooks/useVisible';
 
 // Barra de estado del inventario: se llena cuando llega a la pantalla
@@ -22,26 +23,6 @@ function BarraEstado({ porEstado, total }) {
         <div key={p.estado} className={`${COLOR_ESTADO[p.estado]} ${visible ? 'barra-llena' : 'scale-x-0'}`} style={{ width: `${(p.total / total) * 100}%` }} />
       ))}
     </div>
-  );
-}
-
-// Esqueleto que se muestra un instante mientras "cargan" los datos (más adelante, la API)
-function CargandoDashboard() {
-  return (
-    <Page>
-      <div role="status" aria-live="polite" className="space-y-6">
-        <span className="sr-only">Cargando el panel…</span>
-        <div className="esqueleto h-32 md:h-36 rounded-2xl!" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((n) => <div key={n} className="esqueleto h-28 rounded-2xl!" />)}
-        </div>
-        <div className="esqueleto h-28 rounded-2xl!" />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          {[0, 1, 2].map((n) => <div key={n} className="esqueleto h-44 rounded-2xl!" />)}
-        </div>
-        <div className="esqueleto h-64 rounded-2xl!" />
-      </div>
-    </Page>
   );
 }
 
@@ -60,13 +41,7 @@ const ACCESOS = [
 
 export default function Dashboard({ user, onNavigate }) {
   const [confirmarReset, setConfirmarReset] = useState(false);
-  const [cargando, setCargando] = useState(() => !reducirMovimiento());
-
-  useEffect(() => {
-    if (!cargando) return undefined;
-    const t = setTimeout(() => setCargando(false), 1800);
-    return () => clearTimeout(t);
-  }, [cargando]);
+  const cargando = useCarga();
 
   const listaEquipos = equipos.listar();
   const listaActas = actas.listar();
@@ -105,7 +80,7 @@ export default function Dashboard({ user, onNavigate }) {
     window.location.reload();
   };
 
-  if (cargando) return <CargandoDashboard />;
+  if (cargando) return <CargandoPagina banner indicadores filtros={false} tarjetas />;
 
   return (
     <>
@@ -120,15 +95,14 @@ export default function Dashboard({ user, onNavigate }) {
         </section>
 
         <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Aparecer retraso={0}><Stat etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" /></Aparecer>
-          <Aparecer retraso={1}><Stat etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" /></Aparecer>
-          <Aparecer retraso={2}><Stat etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} /></Aparecer>
-          <Aparecer retraso={3}><Stat etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} /></Aparecer>
+          <Stat retraso={0} etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" />
+          <Stat retraso={1} etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" />
+          <Stat retraso={2} etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} />
+          <Stat retraso={3} etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} />
         </section>
 
         {listaEquipos.length > 0 && (
-          <Aparecer>
-          <Card viva>
+          <Card>
             <h2 className="text-lg font-bold text-ink mb-4">Estado del inventario</h2>
             <BarraEstado porEstado={porEstado} total={listaEquipos.length} />
             <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
@@ -140,7 +114,6 @@ export default function Dashboard({ user, onNavigate }) {
               ))}
             </ul>
           </Card>
-          </Aparecer>
         )}
 
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -164,8 +137,7 @@ export default function Dashboard({ user, onNavigate }) {
           ))}
         </section>
 
-        <Aparecer>
-        <Card viva>
+        <Card>
           <h2 className="text-lg font-bold text-ink mb-4">Actividad reciente</h2>
           {actividad.length === 0 ? (
             <p className="text-sm text-ink-soft">Aún no hay actividad registrada.</p>
@@ -186,7 +158,6 @@ export default function Dashboard({ user, onNavigate }) {
             </ul>
           )}
         </Card>
-        </Aparecer>
 
         {user.rol === 'admin' && (
           <div className="text-center">

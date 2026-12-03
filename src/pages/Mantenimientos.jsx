@@ -12,6 +12,9 @@ import { cambiarEstadoOrden, editarOrden, eliminarOrden, equipos, ordenes, regis
 import { ESTADOS_ORDEN, TIPOS_ORDEN, TONO_ESTADO_ORDEN, TONO_TIPO_ORDEN } from '../utils/constants';
 import { codigoEquipo, codigoOrden, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
+import { useVisible } from '../hooks/useVisible';
+import { useCarga } from '../hooks/useCarga';
+import CargandoPagina from '../components/ui/CargandoPagina';
 
 const FORM_VACIO = { equipoId: '', tipo: TIPOS_ORDEN[0], desc: '' };
 
@@ -24,7 +27,25 @@ const SIGUIENTE = {
   Cerrada: { estado: 'Abierta', texto: 'Reabrir' },
 };
 
-export default function Mantenimientos({ user }) {
+// Barra de avance: se llena cuando llega a la pantalla
+function BarraAvance({ porcentaje }) {
+  const [ref, visible] = useVisible({ umbral: 0.5 });
+  return (
+    <div
+      ref={ref}
+      className="w-full bg-page rounded-full h-3 overflow-hidden border border-line"
+      role="progressbar"
+      aria-valuenow={porcentaje}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label="Porcentaje de órdenes cerradas"
+    >
+      <div className="bg-accent-500 h-full rounded-full transition-[width] duration-[1800ms] ease-out" style={{ width: visible ? `${porcentaje}%` : '0%' }} />
+    </div>
+  );
+}
+
+function MantenimientosContenido({ user }) {
   const { notificar } = useToast();
   const esAdmin = user.rol === 'admin';
 
@@ -141,10 +162,10 @@ export default function Mantenimientos({ user }) {
         </PageHeader>
 
         <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat etiqueta="Abiertas" valor={abiertas} acento={abiertas ? 'ambar' : 'verde'} detalle="Sin iniciar" />
-          <Stat etiqueta="En proceso" valor={enProceso} acento="azul" detalle="Con técnico trabajando" />
-          <Stat etiqueta="Cerradas" valor={cerradas} acento="verde" detalle={`de ${total} órdenes`} />
-          <Stat etiqueta="Preventivos" valor={total ? `${Math.round((preventivos / total) * 100)}%` : '—'} detalle={`${preventivos} preventivos · ${total - preventivos} correctivos`} />
+          <Stat retraso={0} etiqueta="Abiertas" valor={abiertas} acento={abiertas ? 'ambar' : 'verde'} detalle="Sin iniciar" />
+          <Stat retraso={1} etiqueta="En proceso" valor={enProceso} acento="azul" detalle="Con técnico trabajando" />
+          <Stat retraso={2} etiqueta="Cerradas" valor={cerradas} acento="verde" detalle={`de ${total} órdenes`} />
+          <Stat retraso={3} etiqueta="Preventivos" valor={total ? `${Math.round((preventivos / total) * 100)}%` : '—'} detalle={`${preventivos} preventivos · ${total - preventivos} correctivos`} />
         </section>
 
         <Card>
@@ -155,16 +176,7 @@ export default function Mantenimientos({ user }) {
             </div>
             <span className="text-2xl md:text-3xl font-extrabold text-accent-700">{porcentajeCierre}%</span>
           </div>
-          <div
-            className="w-full bg-page rounded-full h-3 overflow-hidden border border-line"
-            role="progressbar"
-            aria-valuenow={porcentajeCierre}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Porcentaje de órdenes cerradas"
-          >
-            <div className="bg-accent-500 h-full transition-all duration-500 rounded-full" style={{ width: `${porcentajeCierre}%` }} />
-          </div>
+          <BarraAvance porcentaje={porcentajeCierre} />
         </Card>
 
         <Card className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5">
@@ -187,10 +199,10 @@ export default function Mantenimientos({ user }) {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {visibles.map((o) => {
+              {visibles.map((o, i) => {
                 const estado = estadoDe(o);
                 return (
-                  <Card key={o.id} className="shadow-lg flex flex-col justify-between">
+                  <Card key={o.id} retraso={i % 3} className="flex flex-col justify-between">
                     <div>
                       <div className="flex justify-between items-start gap-2 mb-1">
                         <span className="font-mono text-xs text-ink-soft">{codigoOrden(o.id)}</span>
@@ -261,4 +273,11 @@ export default function Mantenimientos({ user }) {
       />
     </>
   );
+}
+
+// Al entrar se muestra un esqueleto de carga (igual que en el Dashboard) y luego el contenido.
+export default function Mantenimientos({ user }) {
+  const cargando = useCarga();
+  if (cargando) return <CargandoPagina indicadores tarjetas />;
+  return <MantenimientosContenido {...{ user }} />;
 }

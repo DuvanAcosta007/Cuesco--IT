@@ -12,10 +12,12 @@ import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA } from '../utils/constants';
 import { codigoActa, codigoEquipo, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
 import { useToast } from '../hooks/useToast';
+import { useCarga } from '../hooks/useCarga';
+import CargandoPagina from '../components/ui/CargandoPagina';
 
 const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: AREAS[0], cargo: '', obs: '' };
 
-export default function Actas({ user, onNavigate }) {
+function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
   const esAdmin = user.rol === 'admin';
 
@@ -151,7 +153,7 @@ export default function Actas({ user, onNavigate }) {
           </Input>
         </Card>
 
-        <Card className="p-0 overflow-hidden">
+        <Card viva={false} className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <caption className="sr-only">Historial de actas</caption>
@@ -278,4 +280,11 @@ export default function Actas({ user, onNavigate }) {
       />
     </>
   );
+}
+
+// Al entrar se muestra un esqueleto de carga (igual que en el Dashboard) y luego el contenido.
+export default function Actas({ user, onNavigate }) {
+  const cargando = useCarga();
+  if (cargando) return <CargandoPagina />;
+  return <ActasContenido {...{ user, onNavigate }} />;
 }

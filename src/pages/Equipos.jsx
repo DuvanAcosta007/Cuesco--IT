@@ -11,10 +11,12 @@ import { equipos, eliminarEquipo, historialEquipo, serieDuplicada } from '../ser
 import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, TONO_TIPO_ACTA, TONO_ESTADO_ORDEN } from '../utils/constants';
 import { codigoActa, codigoEquipo, codigoOrden, coincide, exportarCSV, fmt, fmtFecha } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
+import { useCarga } from '../hooks/useCarga';
+import CargandoPagina from '../components/ui/CargandoPagina';
 
 const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', area: AREAS[0], estado: 'Disponible', fechaIngreso: '', obs: '' };
 
-export default function Equipos({ user }) {
+function EquiposContenido({ user }) {
   const { notificar } = useToast();
   const esAdmin = user.rol === 'admin';
 
@@ -162,7 +164,7 @@ export default function Equipos({ user }) {
           </Input>
         </Card>
 
-        <Card className="p-0 overflow-hidden">
+        <Card viva={false} className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <caption className="sr-only">Listado de equipos</caption>
@@ -307,4 +309,11 @@ export default function Equipos({ user }) {
       />
     </>
   );
+}
+
+// Al entrar se muestra un esqueleto de carga (igual que en el Dashboard) y luego el contenido.
+export default function Equipos({ user }) {
+  const cargando = useCarga();
+  if (cargando) return <CargandoPagina />;
+  return <EquiposContenido {...{ user }} />;
 }

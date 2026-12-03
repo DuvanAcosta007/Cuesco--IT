@@ -13,6 +13,17 @@ export default function PalmaRacimo({ estado, className = '' }) {
   const id = useId().replace(/:/g, '');
   const moviendo = estado !== 'colgado';
   const mov = moviendo ? 'palma-sacude' : 'palma-brisa';
+  const colgado = estado === 'colgado';
+
+  // Racimo pequeño y pegado a la copa. Mientras cuelga va DETRÁS del tronco y de las hojas
+  // (se ve nacer de la palma); al soltarse pasa al frente para caer sobre el suelo.
+  const racimoSvg = (
+    <g className={mov}>
+      <g className={estado === 'cayendo' ? 'racimo-cae' : estado === 'revelado' ? 'racimo-suelo' : ''}>
+        <image href={racimo} x="206" y="286" width="58" height="52" preserveAspectRatio="xMidYMid meet" />
+      </g>
+    </g>
+  );
 
   return (
     <svg viewBox="0 -20 420 540" className={className} role="presentation" aria-hidden="true" focusable="false">
@@ -35,6 +46,8 @@ export default function PalmaRacimo({ estado, className = '' }) {
       <ellipse cx="210" cy="492" rx="195" ry="22" fill="#3f2f1d" />
       <ellipse cx="206" cy="484" rx="156" ry="15" fill="#5d4527" />
 
+      {colgado && racimoSvg}
+
       {/* Palma */}
       <g className={mov}>
         {/* Más alta que ancha: se estira a propósito (preserveAspectRatio="none") */}
@@ -45,14 +58,9 @@ export default function PalmaRacimo({ estado, className = '' }) {
       <ellipse cx="210" cy="472" rx="64" ry="12" fill={`url(#${id}-suelo)`} />
       <ellipse cx="216" cy="478" rx="98" ry="9" fill="#7c5f35" opacity="0.9" />
 
-      {/* Racimo: cuelga en la copa y cae al suelo */}
-      <g className={mov}>
-        <g className={estado === 'cayendo' ? 'racimo-cae' : estado === 'revelado' ? 'racimo-suelo' : ''}>
-          <image href={racimo} x="164" y="240" width="96" height="86" preserveAspectRatio="xMidYMid meet" />
-        </g>
-      </g>
+      {!colgado && racimoSvg}
 
-      {/* Impacto al caer */}
+      {/* Sombra e impacto al caer */}
       {estado === 'cayendo' && (
         <g aria-hidden="true">
           <ellipse className="impacto-anillo" cx="335" cy="492" rx="30" ry="8" fill="none" stroke="#fde68a" strokeWidth="3" />

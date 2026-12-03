@@ -32,11 +32,7 @@ export default function ResetPassword({ onNavigate }) {
 
   return (
     <EscenaPalma estado={estadoRacimo} tamano="mediana">
-      <AuthCard compacto
-        titulo="Recuperar acceso"
-        subtitulo="CuescoIT PALMA · Soporte técnico"
-        aviso="Modo demostración: en producción este paso se confirmará por correo o con el administrador."
-      >
+      <AuthCard compacto titulo="Recuperar acceso" subtitulo="CuescoIT PALMA · Soporte técnico">
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Cédula registrada"

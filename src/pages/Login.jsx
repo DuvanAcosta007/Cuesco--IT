@@ -32,12 +32,6 @@ export default function Login({ onNavigate, onLogin }) {
     temporizador.current = setTimeout(() => setEstado('revelado'), DURACION_CAIDA);
   };
 
-  const saltarAnimacion = () => {
-    clearTimeout(temporizador.current);
-    llevarFoco.current = true;
-    setEstado('revelado');
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     const res = iniciarSesion(usuario, clave);
@@ -66,18 +60,12 @@ export default function Login({ onNavigate, onLogin }) {
           <p className="text-brand-100 mt-3 text-base md:text-lg">
             Control e inventario técnico de la planta.
           </p>
-          <div className="mt-6 flex flex-col items-center md:items-start gap-3">
-            <Button variante="acento" tamano="lg" onClick={tocarPalma}>
-              Toca la palma para ingresar
-            </Button>
-            <button
-              type="button"
-              onClick={saltarAnimacion}
-              className="text-sm text-brand-100 underline underline-offset-4 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400 rounded"
-            >
-              Ir directo al inicio de sesión
-            </button>
-          </div>
+          {/* Solo un mensaje: lo que se toca es la palma */}
+          <p className="mt-6 inline-flex items-center gap-2 text-accent-400 font-bold text-lg animate-pulse">
+            <span aria-hidden="true" className="md:hidden">&uarr;</span>
+            <span aria-hidden="true" className="hidden md:inline">&larr;</span>
+            Toca la palma para ingresar
+          </p>
         </div>
 
         <div
@@ -91,7 +79,6 @@ export default function Login({ onNavigate, onLogin }) {
             compacto
             titulo="Iniciar sesión"
             subtitulo="Control operativo e inventario técnico"
-            aviso={<>Modo demostración · usuario <strong>admin</strong> · contraseña <strong>admin123</strong></>}
             pie={
               <p className="text-xs text-ink-soft">
                 ¿No tienes cuenta de acceso?{' '}

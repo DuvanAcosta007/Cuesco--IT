@@ -3,6 +3,7 @@ import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
 import Stat from '../components/ui/Stat';
 import Button from '../components/ui/Button';
+import Aparecer from '../components/ui/Aparecer';
 import Badge from '../components/ui/Badge';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { equipos, actas, ordenes, restablecerDemo } from '../services/data';
@@ -10,8 +11,19 @@ import { ESTADOS_EQUIPO, TONO_TIPO_ACTA, TONO_ESTADO_ORDEN } from '../utils/cons
 import { codigoActa, codigoOrden, fmt } from '../utils/helpers';
 import { sesion } from '../utils/store';
 import { reducirMovimiento } from '../hooks/useRacimo';
+import { useVisible } from '../hooks/useVisible';
 
-const delay = (i) => ({ '--i': i });
+// Barra de estado del inventario: se llena cuando llega a la pantalla
+function BarraEstado({ porEstado, total }) {
+  const [ref, visible] = useVisible({ umbral: 0.5 });
+  return (
+    <div ref={ref} className="flex h-3 rounded-full overflow-hidden bg-page border border-line" role="img" aria-label="Distribución de equipos por estado">
+      {porEstado.map((p) => (
+        <div key={p.estado} className={`${COLOR_ESTADO[p.estado]} ${visible ? 'barra-llena' : 'scale-x-0'}`} style={{ width: `${(p.total / total) * 100}%` }} />
+      ))}
+    </div>
+  );
+}
 
 // Esqueleto que se muestra un instante mientras "cargan" los datos (más adelante, la API)
 function CargandoDashboard() {
@@ -98,7 +110,7 @@ export default function Dashboard({ user, onNavigate }) {
   return (
     <>
       <Page>
-        <section style={delay(0)} className="entra tarjeta-viva bg-linear-to-r from-brand-900 to-brand-700 border border-brand-800 rounded-2xl p-6 md:p-8">
+        <section className="tarjeta-viva bg-linear-to-r from-brand-900 to-brand-700 border border-brand-800 rounded-2xl p-6 md:p-8">
           <h1 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight">
             Bienvenido, <span className="text-accent-400">{user.nombre}</span>
           </h1>
@@ -108,20 +120,17 @@ export default function Dashboard({ user, onNavigate }) {
         </section>
 
         <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat style={delay(1)} className="entra" etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" />
-          <Stat style={delay(2)} className="entra" etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" />
-          <Stat style={delay(3)} className="entra" etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} />
-          <Stat style={delay(4)} className="entra" etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} />
+          <Aparecer retraso={0}><Stat etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" /></Aparecer>
+          <Aparecer retraso={1}><Stat etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" /></Aparecer>
+          <Aparecer retraso={2}><Stat etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} /></Aparecer>
+          <Aparecer retraso={3}><Stat etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} /></Aparecer>
         </section>
 
         {listaEquipos.length > 0 && (
-          <Card viva style={delay(5)} className="entra">
+          <Aparecer>
+          <Card viva>
             <h2 className="text-lg font-bold text-ink mb-4">Estado del inventario</h2>
-            <div className="flex h-3 rounded-full overflow-hidden bg-page border border-line" role="img" aria-label="Distribución de equipos por estado">
-              {porEstado.map((p) => (
-                <div key={p.estado} className={`${COLOR_ESTADO[p.estado]} barra-crece`} style={{ width: `${(p.total / listaEquipos.length) * 100}%` }} />
-              ))}
-            </div>
+            <BarraEstado porEstado={porEstado} total={listaEquipos.length} />
             <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
               {porEstado.map((p) => (
                 <li key={p.estado} className="flex items-center gap-2">
@@ -131,16 +140,16 @@ export default function Dashboard({ user, onNavigate }) {
               ))}
             </ul>
           </Card>
+          </Aparecer>
         )}
 
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-6">
           {ACCESOS.map((a, i) => (
+            <Aparecer key={a.ruta} retraso={i} className="h-full">
             <button
-              key={a.ruta}
-              style={delay(6 + i)}
               type="button"
               onClick={() => onNavigate(a.ruta)}
-              className="entra tarjeta-viva group text-left bg-surface border border-line rounded-2xl p-6 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="tarjeta-viva group text-left h-full w-full bg-surface border border-line rounded-2xl p-6 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <div>
                 <div className="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform" aria-hidden="true">
@@ -151,10 +160,12 @@ export default function Dashboard({ user, onNavigate }) {
               </div>
               <span className={`mt-6 text-sm font-semibold ${a.color} group-hover:translate-x-1 transition-transform`}>Abrir &rarr;</span>
             </button>
+            </Aparecer>
           ))}
         </section>
 
-        <Card viva style={delay(9)} className="entra">
+        <Aparecer>
+        <Card viva>
           <h2 className="text-lg font-bold text-ink mb-4">Actividad reciente</h2>
           {actividad.length === 0 ? (
             <p className="text-sm text-ink-soft">Aún no hay actividad registrada.</p>
@@ -175,6 +186,7 @@ export default function Dashboard({ user, onNavigate }) {
             </ul>
           )}
         </Card>
+        </Aparecer>
 
         {user.rol === 'admin' && (
           <div className="text-center">

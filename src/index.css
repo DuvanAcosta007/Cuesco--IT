@@ -189,6 +189,37 @@
   100% { transform: scaleX(1); }
 }
 
+/* ---- Scroll: aparecer al llegar y barra de progreso ---- */
+.revela {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+.revela-visible {
+  opacity: 1;
+  transform: none;
+}
+.barra-scroll {
+  display: none;
+}
+@supports (animation-timeline: scroll()) {
+  .barra-scroll {
+    display: block;
+    transform-origin: left;
+    transform: scaleX(0);
+    animation: progreso-scroll linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+@keyframes progreso-scroll {
+  to { transform: scaleX(1); }
+}
+.barra-llena {
+  transform-origin: left;
+  animation: barra-crece 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 /* Respeto a usuarios con sensibilidad al movimiento (requisito de accesibilidad) */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

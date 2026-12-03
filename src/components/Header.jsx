@@ -82,6 +82,8 @@ export default function Header({ currentRoute, user, onNavigate, onLogout }) {
           ))}
         </nav>
       )}
+      {/* Progreso de lectura: se llena según se hace scroll (solo en navegadores que lo soportan) */}
+      <div aria-hidden="true" className="barra-scroll absolute inset-x-0 -bottom-1 h-1 bg-white/90" />
     </header>
   );
 }

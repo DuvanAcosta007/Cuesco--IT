@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import Input from './ui/Input';
@@ -15,17 +15,24 @@ export default function ModalEnviarFirma({ acta, onCerrar, onCambio }) {
   const [correo, setCorreo] = useState(acta?.correo ?? '');
 
   // El enlace se genera al abrir (si ya había uno vigente, se reutiliza).
-  const [enlace] = useState(() => {
-    const r = acta ? generarEnlaceFirma(acta.id) : null;
-    return r?.ok ? enlaceFirma(r.token) : '';
-  });
+  const [enlace, setEnlace] = useState('');
+  const [cargando, setCargando] = useState(true);
+  useEffect(() => {
+    let vigente = true;
+    Promise.resolve(acta ? generarEnlaceFirma(acta.id) : null).then((r) => {
+      if (!vigente) return;
+      setEnlace(r?.ok ? enlaceFirma(r.token) : '');
+      setCargando(false);
+    });
+    return () => { vigente = false; };
+  }, [acta]);
 
   if (!acta) return null;
   const codigo = codigoActa(acta.id);
   const texto = mensajeFirma(acta, codigo, enlace);
 
-  const guardar = () => {
-    guardarContacto(acta.id, { celular, correo });
+  const guardar = async () => {
+    await guardarContacto(acta.id, { celular, correo });
     onCambio();
   };
 
@@ -50,7 +57,9 @@ export default function ModalEnviarFirma({ acta, onCerrar, onCambio }) {
 
   return (
     <Modal abierto titulo={`Enviar ${codigo} a firmar`} onCerrar={onCerrar} ancho="max-w-xl">
-      {!enlace ? (
+      {cargando ? (
+        <p className="text-ink-soft">Generando el enlace…</p>
+      ) : !enlace ? (
         <p className="text-ink-soft">Esta acta ya no admite firma.</p>
       ) : (
         <div className="space-y-5">

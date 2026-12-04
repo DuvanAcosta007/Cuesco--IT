@@ -21,17 +21,19 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
   const estado = estadoFirma(acta);
   const puedeResolver = estado === 'por_verificar';
 
-  const autorizar = () => {
-    verificarFirma(acta.id, user);
+  const autorizar = async () => {
+    const res = await verificarFirma(acta.id, user);
+    if (res?.ok === false) return notificar(res.error, 'error');
     notificar(`Acta ${codigo} verificada y autorizada.`, 'exito');
     onCambio();
     onCerrar();
   };
 
-  const rechazar = (e) => {
+  const rechazar = async (e) => {
     e.preventDefault();
     if (motivo.trim().length < 5) return setError('Explica brevemente por qué se rechaza (mínimo 5 letras).');
-    rechazarFirma(acta.id, user, motivo);
+    const res = await rechazarFirma(acta.id, user, motivo);
+    if (res?.ok === false) return setError(res.error);
     notificar(`Firma del acta ${codigo} rechazada. Reenvía el enlace al colaborador.`, 'info');
     onCambio();
     onCerrar();

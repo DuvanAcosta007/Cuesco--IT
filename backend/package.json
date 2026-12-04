@@ -1,0 +1,27 @@
+{
+  "name": "cuescoit-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API de CuescoIT PALMA: inventario técnico, actas con firma y órdenes de mantenimiento (Extractora El Estero)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/servidor.js",
+    "dev": "node --watch src/servidor.js",
+    "db:migrar": "node scripts/migrar.js",
+    "db:semilla": "node scripts/semilla.js",
+    "db:preparar": "node scripts/migrar.js && node scripts/semilla.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\""
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.0",
+    "zod": "^4.0.0"
+  }
+}

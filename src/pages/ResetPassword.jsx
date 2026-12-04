@@ -5,26 +5,28 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import CamposClave from '../components/CamposClave';
 import { restablecerClave, errorConfirmacion } from '../services/auth';
+import { MODO_API } from '../services/api';
 import { useToast } from '../hooks/useToast';
 import { useFormulario } from '../hooks/useFormulario';
 
-const VACIO = { cedula: '', clave: '', confirmar: '' };
+const VACIO = { cedula: '', clave: '', confirmar: '', codigoIT: '' };
 
 export default function ResetPassword({ onNavigate }) {
   const { form, errores, setErrores, cambiar } = useFormulario(VACIO);
   const { notificar } = useToast();
   const estadoRacimo = useRacimoAutomatico();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const sinCoincidir = errorConfirmacion(form.clave, form.confirmar);
     if (sinCoincidir) {
       setErrores(sinCoincidir);
       return;
     }
-    const res = restablecerClave(form.cedula, form.clave);
+    const res = await restablecerClave(form.cedula, form.clave, form.codigoIT);
     if (!res.ok) {
-      setErrores({ [res.campo]: res.error });
+      if (res.campo) setErrores({ [res.campo]: res.error });
+      else notificar(res.error, 'error');
       return;
     }
     notificar('Contraseña actualizada. Inicia sesión con la nueva clave.', 'exito');
@@ -44,6 +46,9 @@ export default function ResetPassword({ onNavigate }) {
             required
           />
           <CamposClave form={form} errores={errores} cambiar={cambiar} etiqueta="Nueva contraseña" />
+          {MODO_API && (
+            <Input label="Código de acceso del área de IT" value={form.codigoIT} onChange={cambiar('codigoIT')} error={errores.codigoIT} autoComplete="off" required />
+          )}
 
           <Button type="submit" className="w-full">
             Actualizar contraseña

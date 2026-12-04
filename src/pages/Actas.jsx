@@ -6,7 +6,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { actas, equipos, registrarActa } from '../services/data';
+import { actas, detalleActa, eliminarActa, equipos, registrarActa } from '../services/data';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
@@ -70,7 +70,7 @@ function ActasContenido({ user, onNavigate }) {
     setErrores((er) => ({ ...er, equipoId: undefined }));
   };
 
-  const guardar = (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
     const nuevos = {};
     if (!form.equipoId) nuevos.equipoId = 'Selecciona un equipo.';
@@ -82,9 +82,10 @@ function ActasContenido({ user, onNavigate }) {
       return;
     }
 
-    const res = registrarActa({ ...form, equipoId: Number(form.equipoId) }, user);
+    const res = await registrarActa({ ...form, equipoId: Number(form.equipoId) }, user);
     if (!res.ok) {
-      notificar(res.error, 'error');
+      if (res.campo && res.campo in nuevos) setErrores({ [res.campo]: res.error });
+      else notificar(res.error, 'error');
       return;
     }
     notificar(`Acta ${codigoActa(res.acta.id)} guardada. Pulsa "Enviar a firmar" para mandársela al colaborador.`, 'exito');
@@ -92,14 +93,19 @@ function ActasContenido({ user, onNavigate }) {
     refrescar();
   };
 
+  // La ventana se abre en el momento del clic (si no, el navegador la bloquea) y se llena cuando llega el detalle con la firma.
   const imprimir = (acta) => {
-    if (!imprimirActa(acta)) notificar('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio.', 'error');
+    if (!imprimirActa(acta.tieneFirma ? detalleActa(acta.id) : acta)) notificar('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio.', 'error');
   };
 
-  const confirmarEliminar = () => {
-    actas.eliminar(porEliminar.id);
-    notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
+  // La lista no trae la imagen de la firma (pesa): se pide el detalle al abrir la revisión.
+  const revisar = async (a) => setParaRevisar(await detalleActa(a.id));
+
+  const confirmarEliminar = async () => {
+    const res = await eliminarActa(porEliminar.id);
     setPorEliminar(null);
+    if (!res.ok) notificar(res.error, 'error');
+    else notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
     refrescar();
   };
 
@@ -185,8 +191,8 @@ function ActasContenido({ user, onNavigate }) {
               <Celda>
                 <div className="flex justify-end gap-2">
                   {['pendiente', 'rechazada'].includes(estadoFirma(a)) && <Button tamano="sm" onClick={() => setParaEnviar(a)}>Enviar a firmar</Button>}
-                  {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => setParaRevisar(a)}>Revisar firma</Button>}
-                  {estadoFirma(a) === 'verificada' && a.firma && <Button variante="secundario" tamano="sm" onClick={() => setParaRevisar(a)}>Ver firma</Button>}
+                  {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => revisar(a)}>Revisar firma</Button>}
+                  {estadoFirma(a) === 'verificada' && (a.firma || a.tieneFirma) && <Button variante="secundario" tamano="sm" onClick={() => revisar(a)}>Ver firma</Button>}
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
                   {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
                 </div>

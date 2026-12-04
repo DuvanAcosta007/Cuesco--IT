@@ -32,9 +32,14 @@ export default function Login({ onNavigate, onLogin }) {
     temporizador.current = setTimeout(() => setEstado('revelado'), DURACION_CAIDA);
   };
 
-  const handleSubmit = (e) => {
+  const [enviando, setEnviando] = useState(false);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const res = iniciarSesion(usuario, clave);
+    if (enviando) return;
+    setEnviando(true);
+    const res = await iniciarSesion(usuario, clave);
+    setEnviando(false);
     if (!res.ok) {
       setError(res.error);
       return;

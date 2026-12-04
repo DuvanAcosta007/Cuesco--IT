@@ -7,7 +7,7 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { equipos, eliminarEquipo, historialEquipo, serieDuplicada } from '../services/data';
+import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, serieDuplicada } from '../services/data';
 import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO } from '../utils/constants';
 import { codigoEquipo, coincide, exportarCSV, fmtFecha } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
@@ -54,7 +54,7 @@ function EquiposContenido({ user }) {
     abrir({ ...FORM_VACIO, ...equipo });
   };
 
-  const guardar = (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
     const nuevos = {};
     if (!form.marca.trim()) nuevos.marca = 'Indica la marca.';
@@ -76,19 +76,19 @@ function EquiposContenido({ user }) {
       obs: form.obs.trim(),
     };
 
-    if (editandoId) {
-      equipos.actualizar(editandoId, { ...datos, estado: form.estado });
-      notificar('Equipo actualizado.', 'exito');
-    } else {
-      const creado = equipos.crear({ ...datos, estado: 'Disponible', responsable: '' });
-      notificar(`Equipo ${codigoEquipo(creado.id)} registrado.`, 'exito');
+    const res = await guardarEquipo(editandoId, editandoId ? { ...datos, estado: form.estado } : datos);
+    if (!res.ok) {
+      if (res.campo) setErrores({ [res.campo]: res.error });
+      else notificar(res.error, 'error');
+      return;
     }
+    notificar(editandoId ? 'Equipo actualizado.' : `Equipo ${codigoEquipo(res.equipo.id)} registrado.`, 'exito');
     cerrar();
     refrescar();
   };
 
-  const confirmarEliminar = () => {
-    const res = eliminarEquipo(porEliminar.id);
+  const confirmarEliminar = async () => {
+    const res = await eliminarEquipo(porEliminar.id);
     setPorEliminar(null);
     if (res.ok) notificar('Equipo eliminado.', 'exito');
     else notificar(res.error, 'error');

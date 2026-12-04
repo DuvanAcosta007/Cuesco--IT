@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Input from '../components/ui/Input';
@@ -33,7 +33,7 @@ const Aviso = ({ tono = 'ambar', titulo, children }) => {
 // Página pública a la que llega el colaborador desde el enlace (#/firmar/<token>). Solo ve su acta y la firma.
 export default function FirmarActa({ parametro: token }) {
   // Antes de la cédula solo se sabe si el enlace sirve; el acta se carga al escribirla bien.
-  const [enlace, setEnlace] = useState(() => estadoEnlace(token)); // 'cedula' | 'invalido' | 'vencido' | 'bloqueado'
+  const [enlace, setEnlace] = useState('cargando'); // 'cargando' | 'cedula' | 'invalido' | 'vencido' | 'bloqueado'
   const [resultado, setResultado] = useState(null); // { estado, acta } una vez abierta
   const [cedula, setCedula] = useState('');
   const [errorCedula, setErrorCedula] = useState('');
@@ -48,11 +48,19 @@ export default function FirmarActa({ parametro: token }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const abrir = (e) => {
+  useEffect(() => {
+    let vigente = true;
+    Promise.resolve(estadoEnlace(token)).then((e) => vigente && setEnlace(e));
+    return () => { vigente = false; };
+  }, [token]);
+
+  const abrir = async (e) => {
     e.preventDefault();
     setErrorCedula('');
     if (!/^\d{5,12}$/.test(cedula.replace(/\D/g, ''))) return setErrorCedula('Escribe tu número de cédula (solo números).');
-    const res = abrirConCedula(token, cedula);
+    setEnviando(true);
+    const res = await abrirConCedula(token, cedula);
+    setEnviando(false);
     if (res.ok) return setResultado({ estado: res.estado, acta: res.acta });
     if (res.bloqueado) return setEnlace('bloqueado');
     setErrorCedula(res.error);
@@ -78,7 +86,7 @@ export default function FirmarActa({ parametro: token }) {
     if (modo === 'imagen' && !imagen) return setError('Selecciona la imagen de tu firma.');
     if (!acepto) return setError('Marca la casilla de declaración para poder firmar.');
     setEnviando(true);
-    const res = firmarConToken(token, {
+    const res = await firmarConToken(token, {
       firma: modo === 'dibujar' ? lienzo.current.exportar() : imagen,
       origen: modo === 'dibujar' ? 'dibujada' : 'imagen',
       cedula, // se vuelve a comprobar en el servidor
@@ -94,7 +102,7 @@ export default function FirmarActa({ parametro: token }) {
       } else setError(res.error);
       return;
     }
-    const abierta = abrirConCedula(token, cedula);
+    const abierta = await abrirConCedula(token, cedula);
     if (abierta.ok) setResultado({ estado: abierta.estado, acta: abierta.acta });
     window.scrollTo(0, 0);
   };
@@ -126,6 +134,8 @@ export default function FirmarActa({ parametro: token }) {
           </Aviso>
         )}
 
+        {enlace === 'cargando' && <p className="text-ink-soft text-center py-10" role="status">Cargando…</p>}
+
         {enlace === 'cedula' && !acta && (
           <form onSubmit={abrir} noValidate className="bg-surface border border-line rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
             <div>
@@ -142,7 +152,7 @@ export default function FirmarActa({ parametro: token }) {
               placeholder="Escríbela completa, sin puntos"
               required
             />
-            <Button type="submit" tamano="lg" className="w-full">Abrir acta</Button>
+            <Button type="submit" tamano="lg" className="w-full" disabled={enviando}>Abrir acta</Button>
             <p className="text-xs text-ink-muted">Después de 5 intentos con una cédula incorrecta el enlace se bloquea.</p>
           </form>
         )}

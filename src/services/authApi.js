@@ -1,0 +1,47 @@
+// Autenticación contra el backend. La contraseña viaja por HTTPS y se guarda con bcrypt en el servidor.
+import { GET, POST, token } from './api';
+import { cargarDatos, vaciarCache } from './dataApi';
+
+export const MIN_CLAVE = 6;
+
+export const errorConfirmacion = (clave, confirmar) =>
+  clave === confirmar ? null : { confirmar: 'Las contraseñas no coinciden.' };
+
+export async function iniciarSesion(identificador, clave) {
+  const r = await POST('/auth/login', { identificador: identificador.trim(), clave }, { publica: true });
+  if (!r.ok) return { ok: false, error: r.error };
+  token.set(r.datos.token);
+  const carga = await cargarDatos();
+  if (!carga.ok) {
+    token.clear();
+    return { ok: false, error: carga.error };
+  }
+  return { ok: true, usuario: r.datos.usuario };
+}
+
+export async function registrarUsuario({ nombre, cedula, cargo, clave, codigoIT }) {
+  const r = await POST('/auth/registro', { nombre, cedula: cedula.trim(), cargo, clave, codigoIT }, { publica: true });
+  return r.ok ? { ok: true } : { ok: false, campo: r.campo, error: r.error };
+}
+
+export async function restablecerClave(cedula, nuevaClave, codigoIT) {
+  const r = await POST('/auth/restablecer', { cedula: cedula.trim(), clave: nuevaClave, codigoIT }, { publica: true });
+  return r.ok ? { ok: true } : { ok: false, campo: r.campo, error: r.error };
+}
+
+// Al volver a abrir la pestaña: si el token sigue siendo válido se recupera el usuario y los datos.
+export async function restaurarSesion() {
+  if (!token.get()) return null;
+  const r = await GET('/auth/yo');
+  if (!r.ok) {
+    token.clear();
+    return null;
+  }
+  const carga = await cargarDatos();
+  return carga.ok ? r.datos.usuario : null;
+}
+
+export function cerrarSesion() {
+  token.clear();
+  vaciarCache();
+}

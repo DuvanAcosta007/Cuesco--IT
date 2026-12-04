@@ -9,6 +9,8 @@ import PantallaCarga from './components/PantallaCarga';
 import { reducirMovimiento } from './hooks/useRacimo';
 import { omitirProximaCarga } from './hooks/useCarga';
 import { sesion } from './utils/store';
+import { cuandoExpireSesion } from './services/api';
+import { cerrarSesion } from './services/auth';
 
 // Tiempo que dura la animación del logo al iniciar sesión (ms)
 const DURACION_SPLASH = 4600;
@@ -57,6 +59,16 @@ export default function App() {
   const botonPanel = useRef(null);
   const contenido = useRef(null);
 
+  // Si el servidor dice que la sesión venció, se vuelve al login sin dejar datos en pantalla.
+  useEffect(() => {
+    cuandoExpireSesion(() => {
+      cerrarSesion();
+      sesion.clear();
+      setUser(null);
+    });
+    return () => cuandoExpireSesion(() => {});
+  }, []);
+
   const destino = resolverRuta(ruta, user);
   const { Pagina, titulo, aislada } = RUTAS[destino];
 
@@ -88,6 +100,7 @@ export default function App() {
   };
 
   const cerrar = () => {
+    cerrarSesion();
     sesion.clear();
     setUser(null);
     navegar('home');

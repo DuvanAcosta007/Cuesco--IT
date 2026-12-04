@@ -87,7 +87,7 @@ function MantenimientosContenido({ user }) {
     abrir({ equipoId: String(orden.equipoId ?? ''), tipo: orden.tipo, desc: orden.desc });
   };
 
-  const guardar = (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
     const nuevos = {};
     if (!editandoId && !form.equipoId) nuevos.equipoId = 'Selecciona un equipo.';
@@ -98,10 +98,11 @@ function MantenimientosContenido({ user }) {
     }
 
     if (editandoId) {
-      editarOrden(editandoId, form);
+      const res = await editarOrden(editandoId, form);
+      if (res?.ok === false) return notificar(res.error, 'error');
       notificar(`Orden ${codigoOrden(editandoId)} actualizada.`, 'exito');
     } else {
-      const res = registrarOrden({ ...form, equipoId: Number(form.equipoId) }, user);
+      const res = await registrarOrden({ ...form, equipoId: Number(form.equipoId) }, user);
       if (!res.ok) {
         notificar(res.error, 'error');
         return;
@@ -112,16 +113,21 @@ function MantenimientosContenido({ user }) {
     refrescar();
   };
 
-  const avanzar = (orden) => {
+  const avanzar = async (orden) => {
     const { estado } = SIGUIENTE[estadoDe(orden)];
-    cambiarEstadoOrden(orden.id, estado);
+    const res = await cambiarEstadoOrden(orden.id, estado);
+    if (res?.ok === false) {
+      notificar(res.error, 'error');
+      return refrescar();
+    }
     notificar(`Orden ${codigoOrden(orden.id)}: ${estado.toLowerCase()}.`, 'exito');
     refrescar();
   };
 
-  const confirmarEliminar = () => {
-    eliminarOrden(porEliminar.id);
-    notificar(`Orden ${codigoOrden(porEliminar.id)} eliminada.`, 'exito');
+  const confirmarEliminar = async () => {
+    const res = await eliminarOrden(porEliminar.id);
+    if (res?.ok === false) notificar(res.error, 'error');
+    else notificar(`Orden ${codigoOrden(porEliminar.id)} eliminada.`, 'exito');
     setPorEliminar(null);
     refrescar();
   };

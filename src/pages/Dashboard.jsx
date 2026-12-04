@@ -10,7 +10,7 @@ import Indicadores from '../components/ui/Indicadores';
 import ListaActividad from '../components/ui/ListaActividad';
 import ConCarga from '../components/ui/ConCarga';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { equipos, actas, ordenes, restablecerDemo } from '../services/data';
+import { equipos, actas, ordenes, restablecerDemo, MODO_API } from '../services/data';
 import { ESTADOS_EQUIPO, TONO_TIPO_ACTA } from '../utils/constants';
 import { estadoDe } from '../utils/helpers';
 import { itemActa, itemOrden, masRecientePrimero } from '../utils/actividad';
@@ -134,7 +134,7 @@ function DashboardContenido({ user, onNavigate }) {
           )}
         </Card>
 
-        {user.rol === 'admin' && (
+        {user.rol === 'admin' && !MODO_API && (
           <div className="text-center">
             <Button variante="fantasma" tamano="sm" onClick={() => setConfirmarReset(true)}>
               Restablecer datos de demostración

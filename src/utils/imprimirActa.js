@@ -3,10 +3,15 @@ import { estadoFirma } from './firma';
 
 // Abre una ventana con el acta lista para imprimir o guardar como PDF.
 // Devuelve false si el navegador bloqueó la ventana emergente.
-export function imprimirActa(acta) {
+// "fuente" puede ser el acta o una promesa que la entregue (con la firma): la ventana se abre ya, dentro del clic.
+export function imprimirActa(fuente) {
   const ventana = window.open('', '_blank', 'width=820,height=980');
   if (!ventana) return false;
+  Promise.resolve(fuente).then((acta) => escribir(ventana, acta)).catch(() => ventana.close());
+  return true;
+}
 
+function escribir(ventana, acta) {
   // La firma digital solo se imprime cuando IT la verificó.
   const conFirma = estadoFirma(acta) === 'verificada' && acta.firma;
   const firma = conFirma ? `<img src="${acta.firma}" alt="Firma" style="max-height:70px;max-width:100%;display:block;margin:-76px auto 6px">` : '';
@@ -38,5 +43,4 @@ export function imprimirActa(acta) {
 <script>window.onload=function(){window.focus();window.print();}</script>
 </body></html>`);
   ventana.document.close();
-  return true;
 }

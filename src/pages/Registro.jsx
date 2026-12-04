@@ -5,26 +5,28 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import CamposClave from '../components/CamposClave';
 import { registrarUsuario, errorConfirmacion } from '../services/auth';
+import { MODO_API } from '../services/api';
 import { useToast } from '../hooks/useToast';
 import { useFormulario } from '../hooks/useFormulario';
 
-const VACIO = { nombre: '', cedula: '', cargo: '', clave: '', confirmar: '' };
+const VACIO = { nombre: '', cedula: '', cargo: '', clave: '', confirmar: '', codigoIT: '' };
 
 export default function Registro({ onNavigate }) {
   const { form, errores, setErrores, cambiar } = useFormulario(VACIO);
   const { notificar } = useToast();
   const estadoRacimo = useRacimoAutomatico();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const sinCoincidir = errorConfirmacion(form.clave, form.confirmar);
     if (sinCoincidir) {
       setErrores(sinCoincidir);
       return;
     }
-    const res = registrarUsuario(form);
+    const res = await registrarUsuario(form);
     if (!res.ok) {
-      setErrores({ [res.campo]: res.error });
+      if (res.campo) setErrores({ [res.campo]: res.error });
+      else notificar(res.error, 'error');
       return;
     }
     notificar('Usuario registrado. Ya puedes iniciar sesión con tu cédula.', 'exito');
@@ -39,6 +41,9 @@ export default function Registro({ onNavigate }) {
           <Input label="Número de cédula" value={form.cedula} onChange={cambiar('cedula')} error={errores.cedula} inputMode="numeric" required />
           <Input label="Cargo o área" value={form.cargo} onChange={cambiar('cargo')} error={errores.cargo} required />
           <CamposClave form={form} errores={errores} cambiar={cambiar} />
+          {MODO_API && (
+            <Input label="Código de acceso del área de IT" value={form.codigoIT} onChange={cambiar('codigoIT')} error={errores.codigoIT} autoComplete="off" required />
+          )}
 
           <Button type="submit" className="w-full">
             Registrar cuenta

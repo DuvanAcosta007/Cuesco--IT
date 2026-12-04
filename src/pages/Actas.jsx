@@ -179,6 +179,7 @@ function ActasContenido({ user, onNavigate }) {
               <Celda className="text-ink-soft">{a.tecnico}</Celda>
               <Celda>
                 <Badge tono={ESTADOS_FIRMA[estadoFirma(a)].tono}>{ESTADOS_FIRMA[estadoFirma(a)].texto}</Badge>
+                {a.bloqueado && ['pendiente', 'rechazada'].includes(estadoFirma(a)) && <p className="text-xs text-danger-700 mt-1 max-w-48">Enlace bloqueado por cédula incorrecta. Envía uno nuevo.</p>}
                 {estadoFirma(a) === 'rechazada' && a.motivoRechazo && <p className="text-xs text-danger-700 mt-1 max-w-48">{a.motivoRechazo}</p>}
               </Celda>
               <Celda>

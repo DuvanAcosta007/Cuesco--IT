@@ -4,8 +4,8 @@ import Badge from '../components/ui/Badge';
 import Input from '../components/ui/Input';
 import LogoAnimado from '../components/ui/LogoAnimado';
 import LienzoFirma from '../components/LienzoFirma';
-import { actaPorToken, firmarConToken } from '../services/data';
-import { huellaActa } from '../utils/firma';
+import { abrirConCedula, estadoEnlace, firmarConToken } from '../services/data';
+import { huellaActa, procesarImagenFirma } from '../utils/firma';
 import { codigoActa, fmt } from '../utils/helpers';
 
 const Dato = ({ k, v }) => (
@@ -32,40 +32,70 @@ const Aviso = ({ tono = 'ambar', titulo, children }) => {
 
 // Página pública a la que llega el colaborador desde el enlace (#/firmar/<token>). Solo ve su acta y la firma.
 export default function FirmarActa({ parametro: token }) {
-  const [resultado, setResultado] = useState(() => actaPorToken(token));
-  const { estado, acta } = resultado;
-
-  const lienzo = useRef(null);
-  const [trazado, setTrazado] = useState(false);
+  // Antes de la cédula solo se sabe si el enlace sirve; el acta se carga al escribirla bien.
+  const [enlace, setEnlace] = useState(() => estadoEnlace(token)); // 'cedula' | 'invalido' | 'vencido' | 'bloqueado'
+  const [resultado, setResultado] = useState(null); // { estado, acta } una vez abierta
   const [cedula, setCedula] = useState('');
   const [errorCedula, setErrorCedula] = useState('');
+  const estado = resultado?.estado;
+  const acta = resultado?.acta;
+
+  const [modo, setModo] = useState('dibujar'); // 'dibujar' | 'imagen'
+  const lienzo = useRef(null);
+  const [trazado, setTrazado] = useState(false);
+  const [imagen, setImagen] = useState(null);
   const [acepto, setAcepto] = useState(false);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
+  const abrir = (e) => {
+    e.preventDefault();
+    setErrorCedula('');
+    if (!/^\d{5,12}$/.test(cedula.replace(/\D/g, ''))) return setErrorCedula('Escribe tu número de cédula (solo números).');
+    const res = abrirConCedula(token, cedula);
+    if (res.ok) return setResultado({ estado: res.estado, acta: res.acta });
+    if (res.bloqueado) return setEnlace('bloqueado');
+    setErrorCedula(res.error);
+  };
+
+  const subirImagen = async (e) => {
+    const archivo = e.target.files?.[0];
+    if (!archivo) return;
+    try {
+      setImagen(await procesarImagenFirma(archivo));
+      setError('');
+    } catch (err) {
+      setImagen(null);
+      setError(err.message);
+    }
+    e.target.value = '';
+  };
+
   const enviar = async (e) => {
     e.preventDefault();
     setError('');
-    setErrorCedula('');
-    if (!/^\d{5,12}$/.test(cedula.replace(/\D/g, ''))) return setErrorCedula('Escribe tu número de cédula (solo números).');
-    if (!lienzo.current?.tieneFirma()) return setError('Dibuja tu firma en el recuadro antes de enviar.');
+    if (modo === 'dibujar' && !lienzo.current?.tieneFirma()) return setError('Dibuja tu firma en el recuadro antes de enviar.');
+    if (modo === 'imagen' && !imagen) return setError('Selecciona la imagen de tu firma.');
     if (!acepto) return setError('Marca la casilla de declaración para poder firmar.');
     setEnviando(true);
     const res = firmarConToken(token, {
-      firma: lienzo.current.exportar(),
-      cedula,
-      evidencia: lienzo.current.evidencia(),
+      firma: modo === 'dibujar' ? lienzo.current.exportar() : imagen,
+      origen: modo === 'dibujar' ? 'dibujada' : 'imagen',
+      cedula, // se vuelve a comprobar en el servidor
+      evidencia: modo === 'dibujar' ? lienzo.current.evidencia() : { puntero: 'imagen' },
       huella: await huellaActa(acta),
       dispositivo: navigator.userAgent.slice(0, 200),
     });
     setEnviando(false);
     if (!res.ok) {
-      if (res.bloqueado) setResultado(actaPorToken(token));
-      else if (res.campo === 'cedula') setErrorCedula(res.error);
-      else setError(res.error);
+      if (res.bloqueado) {
+        setResultado(null);
+        setEnlace('bloqueado');
+      } else setError(res.error);
       return;
     }
-    setResultado(actaPorToken(token));
+    const abierta = abrirConCedula(token, cedula);
+    if (abierta.ok) setResultado({ estado: abierta.estado, acta: abierta.acta });
     window.scrollTo(0, 0);
   };
 
@@ -84,14 +114,37 @@ export default function FirmarActa({ parametro: token }) {
       </header>
 
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-        {(estado === 'invalido' || estado === 'vencido') && (
-          <Aviso tono="rojo" titulo={estado === 'vencido' ? 'Este enlace venció' : 'Enlace no válido'}>
+        {['invalido', 'vencido', 'bloqueado'].includes(enlace) && (
+          <Aviso tono="rojo" titulo={{ invalido: 'Enlace no válido', vencido: 'Este enlace venció', bloqueado: 'Enlace bloqueado' }[enlace]}>
             <p>
-              {estado === 'vencido'
-                ? 'Por seguridad, los enlaces de firma duran 7 días. Pide al área de IT que te envíe uno nuevo.'
-                : 'No encontramos el acta de este enlace. Revisa que esté completo o pide al área de IT que te lo envíe de nuevo.'}
+              {{
+                invalido: 'No encontramos el acta de este enlace. Revisa que esté completo o pide al área de IT que te lo envíe de nuevo.',
+                vencido: 'Por seguridad, los enlaces de firma duran 7 días. Pide al área de IT que te envíe uno nuevo.',
+                bloqueado: 'Se escribió una cédula incorrecta demasiadas veces. Por seguridad el enlace se bloqueó: pide al área de IT que te envíe uno nuevo.',
+              }[enlace]}
             </p>
           </Aviso>
+        )}
+
+        {enlace === 'cedula' && !acta && (
+          <form onSubmit={abrir} noValidate className="bg-surface border border-line rounded-2xl p-5 md:p-6 shadow-sm space-y-4">
+            <div>
+              <h1 className="text-2xl font-extrabold text-ink">Firma de tu acta de equipo</h1>
+              <p className="text-sm text-ink-soft mt-1">Para abrir el acta escribe tu número de cédula, el mismo que quedó registrado en ella.</p>
+            </div>
+            <Input
+              label="Número de cédula"
+              value={cedula}
+              onChange={(e) => { setCedula(e.target.value); setErrorCedula(''); }}
+              error={errorCedula}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="Escríbela completa, sin puntos"
+              required
+            />
+            <Button type="submit" tamano="lg" className="w-full">Abrir acta</Button>
+            <p className="text-xs text-ink-muted">Después de 5 intentos con una cédula incorrecta el enlace se bloquea.</p>
+          </form>
         )}
 
         {acta && (
@@ -140,31 +193,48 @@ export default function FirmarActa({ parametro: token }) {
               <form onSubmit={enviar} noValidate className="bg-surface border border-line rounded-2xl p-5 md:p-6 shadow-sm space-y-5">
                 <div>
                   <h2 className="text-lg font-bold text-ink">Tu firma</h2>
-                  <p className="text-sm text-ink-soft">Confirma tu cédula y dibuja tu firma con el dedo.</p>
+                  <p className="text-sm text-ink-soft">Dibújala con el dedo o sube una imagen de tu firma.</p>
                 </div>
 
-                <Input
-                  label="Número de cédula"
-                  value={cedula}
-                  onChange={(e) => { setCedula(e.target.value); setErrorCedula(''); }}
-                  error={errorCedula}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="Escríbela completa, sin puntos"
-                  required
-                />
+                <div role="radiogroup" aria-label="Cómo quieres firmar" className="grid grid-cols-2 gap-2 p-1 bg-page rounded-xl border border-line">
+                  {[['dibujar', 'Dibujar con el dedo'], ['imagen', 'Subir una imagen']].map(([v, t]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={modo === v}
+                      onClick={() => { setModo(v); setError(''); }}
+                      className={`rounded-lg py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${modo === v ? 'bg-brand-700 text-white shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
 
-                <div className="space-y-2">
-                  <p className="text-sm font-semibold text-ink">Firma en el recuadro</p>
-                  <LienzoFirma ref={lienzo} onCambio={setTrazado} />
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-ink-muted">{trazado ? 'Firma lista.' : 'Dibújala con el dedo dentro del recuadro.'}</p>
-                    <Button variante="fantasma" tamano="sm" onClick={() => lienzo.current?.limpiar()}>Borrar y repetir</Button>
+                {modo === 'dibujar' ? (
+                  <div className="space-y-2">
+                    <LienzoFirma ref={lienzo} onCambio={setTrazado} />
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs text-ink-muted">{trazado ? 'Firma lista.' : 'Firma dentro del recuadro.'}</p>
+                      <Button variante="fantasma" tamano="sm" onClick={() => lienzo.current?.limpiar()}>Borrar y repetir</Button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-3">
+                    <label className="block">
+                      <span className="block text-sm font-semibold text-ink mb-1">Imagen de tu firma (JPG o PNG)</span>
+                      <input type="file" accept="image/*" onChange={subirImagen} className="block w-full text-sm text-ink-soft file:mr-3 file:rounded-lg file:border-0 file:bg-brand-700 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-brand-800" />
+                    </label>
+                    {imagen && (
+                      <div className="bg-white border border-line rounded-xl p-3">
+                        <img src={imagen} alt="Vista previa de tu firma" className="max-h-40 mx-auto" />
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <Aviso tono="ambar" titulo="Importante: tu firma será verificada">
-                  <p>El acta <strong>no queda autorizada</strong> al enviarla. El administrador de IT comprobará que la firma es realmente tuya; si no lo es, se rechazará y tendrás que firmar de nuevo.</p>
+                  <p>El acta <strong>no queda autorizada</strong> al enviarla. El administrador de IT comprobará que la firma es realmente tuya; si no lo es (por ejemplo, una imagen que no te pertenece) se rechazará y tendrás que firmar de nuevo.</p>
                 </Aviso>
 
                 <label className="flex items-start gap-3 text-sm text-ink cursor-pointer">

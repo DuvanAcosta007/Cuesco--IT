@@ -51,7 +51,11 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
               <img src={acta.firma} alt={`Firma recibida de ${acta.colaborador}`} className="max-h-56 mx-auto" />
             </div>
             <figcaption className="text-xs text-ink-muted mt-2 space-y-0.5">
-              <p>Recibida el {fmt(acta.fechaFirma)}. Dibujada en vivo{acta.firmaEvidencia ? ` con ${{ touch: 'el dedo', pen: 'un lápiz', mouse: 'el mouse' }[acta.firmaEvidencia.puntero] ?? 'el dispositivo'} (${acta.firmaEvidencia.trazos} trazos, ${(acta.firmaEvidencia.duracionMs / 1000).toFixed(1)} s)` : ''}.</p>
+              {acta.firmaOrigen === 'imagen' ? (
+                <p>Recibida el {fmt(acta.fechaFirma)}. <strong>Imagen subida por el colaborador:</strong> no se puede saber si es suya, compárala con cuidado.</p>
+              ) : (
+                <p>Recibida el {fmt(acta.fechaFirma)}. Dibujada en vivo{acta.firmaEvidencia ? ` con ${{ touch: 'el dedo', pen: 'un lápiz', mouse: 'el mouse' }[acta.firmaEvidencia.puntero] ?? 'el dispositivo'} (${acta.firmaEvidencia.trazos} trazos, ${(acta.firmaEvidencia.duracionMs / 1000).toFixed(1)} s)` : ''}.</p>
+              )}
               {acta.cedulaConfirmada && <p>El colaborador escribió su cédula y coincide con la del acta.</p>}
               {acta.firmaHuella && <p className="font-mono break-all">Huella del acta (SHA-256): {acta.firmaHuella}</p>}
             </figcaption>
@@ -67,8 +71,8 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
         {puedeResolver && !rechazando && (
           <>
             <p className="text-sm text-ink-soft rounded-lg bg-accent-50 border border-accent-200 text-accent-700 p-3">
-              Compara la firma con la de la cédula o con un documento firmado por el colaborador. Si dudas de que
-              sea suya, rechaza y pide que firme de nuevo.
+              Compara la firma con la de la cédula o con un documento firmado por el colaborador. Una imagen
+              cualquiera no debe autorizarse: si dudas, rechaza y pide que firme de nuevo.
             </p>
             <div className="flex flex-wrap justify-end gap-3">
               <Button variante="secundario" onClick={onCerrar}>Cerrar</Button>

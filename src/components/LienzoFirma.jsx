@@ -4,8 +4,8 @@ const ANCHO = 600;
 const ALTO = 240;
 
 // Área para firmar con el dedo (o el mouse). Por fuera expone: limpiar(), exportar(), tieneFirma() y evidencia().
-// Solo se puede dibujar en vivo (no hay carga de imágenes) y se guarda cuántos trazos, cuánto tardó y con qué
-// tipo de puntero (dedo, lápiz o mouse): una firma pegada desde otro lugar no tiene ese rastro.
+// Se guarda cuántos trazos hizo, cuánto tardó y con qué tipo de puntero (dedo, lápiz o mouse): le sirve a IT
+// para valorar la firma al revisarla.
 export default function LienzoFirma({ ref, onCambio }) {
   const canvas = useRef(null);
   const dibujando = useRef(false);

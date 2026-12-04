@@ -3,7 +3,7 @@
 // sin tocar las páginas.
 import { Store } from '../utils/store';
 import { SEED } from './seed';
-import { estadoFirma } from '../utils/firma';
+import { cedulaOculta, estadoFirma } from '../utils/firma';
 
 const ahora = () => new Date().toISOString();
 
@@ -129,7 +129,7 @@ export function actaPorToken(token) {
   const acta = token ? actas.listar().find((a) => a.token === token) : null;
   if (!acta) return { estado: 'invalido', acta: null };
   const publica = {
-    id: acta.id, tipo: acta.tipo, fecha: acta.fecha, colaborador: acta.colaborador, cedula: acta.cedula,
+    id: acta.id, tipo: acta.tipo, fecha: acta.fecha, colaborador: acta.colaborador, cedulaParcial: cedulaOculta(acta.cedula),
     area: acta.area, cargo: acta.cargo, dispositivo: acta.dispositivo, modelo: acta.modelo, serie: acta.serie,
     obs: acta.obs, motivoRechazo: acta.motivoRechazo ?? '', fechaFirma: acta.fechaFirma, fechaVerificacion: acta.fechaVerificacion ?? null,
   };
@@ -139,13 +139,29 @@ export function actaPorToken(token) {
   return { estado: 'firmable', acta: publica };
 }
 
-export function firmarConToken(token, { firma, origen, huella, dispositivo }) {
+const MAX_INTENTOS_CEDULA = 5;
+const soloDigitos = (v) => String(v ?? '').replace(/\D/g, '');
+
+// Para firmar el colaborador debe escribir su número de cédula: solo él (o quien tenga el enlace Y su cédula)
+// puede firmar. Tras 5 intentos fallidos el enlace se bloquea y IT debe enviar uno nuevo.
+export function firmarConToken(token, { firma, cedula, evidencia, huella, dispositivo }) {
   const { estado } = actaPorToken(token);
   if (estado !== 'firmable') return { ok: false, error: 'Este enlace ya no permite firmar.' };
   const acta = actas.listar().find((a) => a.token === token);
+
+  if (soloDigitos(cedula) !== soloDigitos(acta.cedula)) {
+    const intentos = (acta.intentosCedula ?? 0) + 1;
+    if (intentos >= MAX_INTENTOS_CEDULA) {
+      actas.actualizar(acta.id, { intentosCedula: 0, tokenExpira: ahora() });
+      return { ok: false, bloqueado: true, error: 'Demasiados intentos con una cédula incorrecta. Por seguridad el enlace se bloqueó: pide a IT que te envíe uno nuevo.' };
+    }
+    actas.actualizar(acta.id, { intentosCedula: intentos });
+    return { ok: false, campo: 'cedula', error: `La cédula no coincide con la del acta. Te quedan ${MAX_INTENTOS_CEDULA - intentos} intentos.` };
+  }
+
   actas.actualizar(acta.id, {
-    estadoFirma: 'por_verificar', firmada: false, firma, firmaOrigen: origen, firmaHuella: huella,
-    firmaDispositivo: dispositivo, fechaFirma: ahora(), motivoRechazo: '',
+    estadoFirma: 'por_verificar', firmada: false, firma, firmaOrigen: 'dibujada', firmaEvidencia: evidencia, firmaHuella: huella,
+    firmaDispositivo: dispositivo, cedulaConfirmada: true, intentosCedula: 0, fechaFirma: ahora(), motivoRechazo: '',
   });
   return { ok: true };
 }
@@ -157,7 +173,7 @@ export function verificarFirma(id, usuario) {
 // La firma rechazada se descarta y el mismo enlace vuelve a servir (con vigencia renovada) para firmar de nuevo.
 export function rechazarFirma(id, usuario, motivo) {
   actas.actualizar(id, {
-    estadoFirma: 'rechazada', firmada: false, firma: null, firmaOrigen: null, fechaFirma: null,
+    estadoFirma: 'rechazada', firmada: false, firma: null, firmaOrigen: null, firmaEvidencia: null, cedulaConfirmada: false, fechaFirma: null,
     motivoRechazo: motivo.trim(), verificadaPor: usuario.nombre, fechaVerificacion: ahora(),
     tokenExpira: new Date(Date.now() + VIGENCIA_ENLACE_MS).toISOString(),
   });

@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
+import Input from '../components/ui/Input';
 import LogoAnimado from '../components/ui/LogoAnimado';
 import LienzoFirma from '../components/LienzoFirma';
 import { actaPorToken, firmarConToken } from '../services/data';
-import { cedulaOculta, huellaActa, procesarImagenFirma } from '../utils/firma';
+import { huellaActa } from '../utils/firma';
 import { codigoActa, fmt } from '../utils/helpers';
 
 const Dato = ({ k, v }) => (
@@ -34,43 +35,36 @@ export default function FirmarActa({ parametro: token }) {
   const [resultado, setResultado] = useState(() => actaPorToken(token));
   const { estado, acta } = resultado;
 
-  const [modo, setModo] = useState('dibujar'); // 'dibujar' | 'imagen'
   const lienzo = useRef(null);
   const [trazado, setTrazado] = useState(false);
-  const [imagen, setImagen] = useState(null);
+  const [cedula, setCedula] = useState('');
+  const [errorCedula, setErrorCedula] = useState('');
   const [acepto, setAcepto] = useState(false);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const subirImagen = async (e) => {
-    const archivo = e.target.files?.[0];
-    if (!archivo) return;
-    try {
-      setImagen(await procesarImagenFirma(archivo));
-      setError('');
-    } catch (err) {
-      setImagen(null);
-      setError(err.message);
-    }
-    e.target.value = '';
-  };
-
   const enviar = async (e) => {
     e.preventDefault();
     setError('');
-    if (modo === 'dibujar' && !lienzo.current?.tieneFirma()) return setError('Dibuja tu firma en el recuadro antes de enviar.');
-    if (modo === 'imagen' && !imagen) return setError('Selecciona la imagen de tu firma.');
+    setErrorCedula('');
+    if (!/^\d{5,12}$/.test(cedula.replace(/\D/g, ''))) return setErrorCedula('Escribe tu número de cédula (solo números).');
+    if (!lienzo.current?.tieneFirma()) return setError('Dibuja tu firma en el recuadro antes de enviar.');
     if (!acepto) return setError('Marca la casilla de declaración para poder firmar.');
     setEnviando(true);
-    const firma = modo === 'dibujar' ? lienzo.current.exportar() : imagen;
     const res = firmarConToken(token, {
-      firma,
-      origen: modo === 'dibujar' ? 'dibujada' : 'imagen',
+      firma: lienzo.current.exportar(),
+      cedula,
+      evidencia: lienzo.current.evidencia(),
       huella: await huellaActa(acta),
       dispositivo: navigator.userAgent.slice(0, 200),
     });
     setEnviando(false);
-    if (!res.ok) return setError(res.error);
+    if (!res.ok) {
+      if (res.bloqueado) setResultado(actaPorToken(token));
+      else if (res.campo === 'cedula') setErrorCedula(res.error);
+      else setError(res.error);
+      return;
+    }
     setResultado(actaPorToken(token));
     window.scrollTo(0, 0);
   };
@@ -131,7 +125,7 @@ export default function FirmarActa({ parametro: token }) {
               <h2 id="datos-acta" className="text-sm font-bold uppercase tracking-wider text-brand-700 mb-2">Datos del acta</h2>
               <dl>
                 <Dato k="Colaborador" v={acta.colaborador} />
-                <Dato k="Cédula" v={cedulaOculta(acta.cedula)} />
+                <Dato k="Cédula" v={acta.cedulaParcial} />
                 <Dato k="Área y cargo" v={`${acta.area} · ${acta.cargo}`} />
                 <Dato k="Equipo" v={`${acta.dispositivo} ${acta.modelo}`} />
                 <Dato k="Número de serie" v={acta.serie} />
@@ -146,48 +140,31 @@ export default function FirmarActa({ parametro: token }) {
               <form onSubmit={enviar} noValidate className="bg-surface border border-line rounded-2xl p-5 md:p-6 shadow-sm space-y-5">
                 <div>
                   <h2 className="text-lg font-bold text-ink">Tu firma</h2>
-                  <p className="text-sm text-ink-soft">Dibújala con el dedo o sube una imagen de tu firma.</p>
+                  <p className="text-sm text-ink-soft">Confirma tu cédula y dibuja tu firma con el dedo.</p>
                 </div>
 
-                <div role="radiogroup" aria-label="Cómo quieres firmar" className="grid grid-cols-2 gap-2 p-1 bg-page rounded-xl border border-line">
-                  {[['dibujar', 'Dibujar con el dedo'], ['imagen', 'Subir una imagen']].map(([v, t]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      role="radio"
-                      aria-checked={modo === v}
-                      onClick={() => { setModo(v); setError(''); }}
-                      className={`rounded-lg py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${modo === v ? 'bg-brand-700 text-white shadow-sm' : 'text-ink-soft hover:text-ink'}`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
+                <Input
+                  label="Número de cédula"
+                  value={cedula}
+                  onChange={(e) => { setCedula(e.target.value); setErrorCedula(''); }}
+                  error={errorCedula}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Escríbela completa, sin puntos"
+                  required
+                />
 
-                {modo === 'dibujar' ? (
-                  <div className="space-y-2">
-                    <LienzoFirma ref={lienzo} onCambio={setTrazado} />
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs text-ink-muted">{trazado ? 'Firma lista.' : 'Firma dentro del recuadro.'}</p>
-                      <Button variante="fantasma" tamano="sm" onClick={() => lienzo.current?.limpiar()}>Borrar y repetir</Button>
-                    </div>
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-ink">Firma en el recuadro</p>
+                  <LienzoFirma ref={lienzo} onCambio={setTrazado} />
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs text-ink-muted">{trazado ? 'Firma lista.' : 'Dibújala con el dedo dentro del recuadro.'}</p>
+                    <Button variante="fantasma" tamano="sm" onClick={() => lienzo.current?.limpiar()}>Borrar y repetir</Button>
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    <label className="block">
-                      <span className="block text-sm font-semibold text-ink mb-1">Imagen de tu firma (JPG o PNG)</span>
-                      <input type="file" accept="image/*" onChange={subirImagen} className="block w-full text-sm text-ink-soft file:mr-3 file:rounded-lg file:border-0 file:bg-brand-700 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-brand-800" />
-                    </label>
-                    {imagen && (
-                      <div className="bg-white border border-line rounded-xl p-3">
-                        <img src={imagen} alt="Vista previa de tu firma" className="max-h-40 mx-auto" />
-                      </div>
-                    )}
-                  </div>
-                )}
+                </div>
 
                 <Aviso tono="ambar" titulo="Importante: tu firma será verificada">
-                  <p>El acta <strong>no queda autorizada</strong> al enviarla. El administrador de IT comprobará que la firma es realmente tuya; si no lo es (por ejemplo, una imagen que no te pertenece) se rechazará y tendrás que firmar de nuevo.</p>
+                  <p>El acta <strong>no queda autorizada</strong> al enviarla. El administrador de IT comprobará que la firma es realmente tuya; si no lo es, se rechazará y tendrás que firmar de nuevo.</p>
                 </Aviso>
 
                 <label className="flex items-start gap-3 text-sm text-ink cursor-pointer">

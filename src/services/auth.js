@@ -10,7 +10,8 @@ const MIN_CLAVE = 6;
 export const errorConfirmacion = (clave, confirmar) =>
   clave === confirmar ? null : { confirmar: 'Las contraseñas no coinciden.' };
 
-const sinClave = ({ id, nombre, usuario, cargo, rol }) => ({ id, nombre, usuario, cargo, rol });
+// Todos los usuarios son del área de IT y administran el sistema: no hay otros roles.
+const sinClave = ({ id, nombre, usuario, cargo }) => ({ id, nombre, usuario, cargo, rol: 'admin' });
 
 const buscar = (identificador) => {
   const q = identificador.trim().toLowerCase();
@@ -36,7 +37,7 @@ export function registrarUsuario({ nombre, cedula, cargo, clave }) {
     usuario,
     cedula: usuario,
     cargo: cargo.trim(),
-    rol: 'tecnico',
+    rol: 'admin',
     claveHash: hashClave(usuario, clave),
   });
   return { ok: true };

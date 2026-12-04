@@ -3,13 +3,16 @@ import { useEffect, useImperativeHandle, useRef } from 'react';
 const ANCHO = 600;
 const ALTO = 240;
 
-// Área para firmar con el dedo (o el mouse). Por fuera expone: limpiar(), exportar() y tieneFirma().
+// Área para firmar con el dedo (o el mouse). Por fuera expone: limpiar(), exportar(), tieneFirma() y evidencia().
+// Solo se puede dibujar en vivo (no hay carga de imágenes) y se guarda cuántos trazos, cuánto tardó y con qué
+// tipo de puntero (dedo, lápiz o mouse): una firma pegada desde otro lugar no tiene ese rastro.
 export default function LienzoFirma({ ref, onCambio }) {
   const canvas = useRef(null);
   const dibujando = useRef(false);
   const ultimo = useRef(null);
   const trazo = useRef({ puntos: 0, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
   const firmado = useRef(false);
+  const rastro = useRef({ trazos: 0, inicio: 0, fin: 0, puntero: '' });
 
   const fondo = () => {
     const c = canvas.current.getContext('2d');
@@ -29,10 +32,17 @@ export default function LienzoFirma({ ref, onCambio }) {
       fondo();
       trazo.current = { puntos: 0, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
       firmado.current = false;
+      rastro.current = { trazos: 0, inicio: 0, fin: 0, puntero: '' };
       onCambio?.(false);
     },
     exportar: () => canvas.current.toDataURL('image/png'),
     tieneFirma: () => suficiente(),
+    evidencia: () => ({
+      trazos: rastro.current.trazos,
+      puntos: trazo.current.puntos,
+      duracionMs: Math.max(0, rastro.current.fin - rastro.current.inicio),
+      puntero: rastro.current.puntero,
+    }),
   }));
 
   const punto = (e) => {
@@ -44,6 +54,10 @@ export default function LienzoFirma({ ref, onCambio }) {
     canvas.current.setPointerCapture(e.pointerId);
     dibujando.current = true;
     ultimo.current = punto(e);
+    const r = rastro.current;
+    r.trazos += 1;
+    r.puntero = e.pointerType;
+    if (!r.inicio) r.inicio = Date.now();
   };
 
   const mover = (e) => {
@@ -59,6 +73,7 @@ export default function LienzoFirma({ ref, onCambio }) {
     c.lineTo(p.x, p.y);
     c.stroke();
     ultimo.current = p;
+    rastro.current.fin = Date.now();
     const t = trazo.current;
     t.puntos += 1;
     t.minX = Math.min(t.minX, p.x); t.maxX = Math.max(t.maxX, p.x);

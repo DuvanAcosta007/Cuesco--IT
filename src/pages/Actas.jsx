@@ -184,7 +184,7 @@ function ActasContenido({ user, onNavigate }) {
               <Celda>
                 <div className="flex justify-end gap-2">
                   {['pendiente', 'rechazada'].includes(estadoFirma(a)) && <Button tamano="sm" onClick={() => setParaEnviar(a)}>Enviar a firmar</Button>}
-                  {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => setParaRevisar(a)}>{esAdmin ? 'Revisar firma' : 'Ver firma'}</Button>}
+                  {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => setParaRevisar(a)}>Revisar firma</Button>}
                   {estadoFirma(a) === 'verificada' && a.firma && <Button variante="secundario" tamano="sm" onClick={() => setParaRevisar(a)}>Ver firma</Button>}
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
                   {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}

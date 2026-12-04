@@ -44,30 +44,3 @@ export async function huellaActa(acta) {
     return null; // crypto.subtle solo existe en páginas seguras (https o localhost)
   }
 }
-
-// Reduce la imagen subida (ancho máx. 700 px, JPG sobre fondo blanco) para que pese poco.
-export function procesarImagenFirma(archivo) {
-  return new Promise((resolver, rechazar) => {
-    if (!archivo.type.startsWith('image/')) return rechazar(new Error('El archivo debe ser una imagen (JPG o PNG).'));
-    if (archivo.size > 8 * 1024 * 1024) return rechazar(new Error('La imagen pesa más de 8 MB.'));
-    const url = URL.createObjectURL(archivo);
-    const img = new Image();
-    img.onload = () => {
-      const escala = Math.min(1, 700 / img.width);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * escala);
-      canvas.height = Math.round(img.height * escala);
-      const c = canvas.getContext('2d');
-      c.fillStyle = '#fff';
-      c.fillRect(0, 0, canvas.width, canvas.height);
-      c.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      resolver(canvas.toDataURL('image/jpeg', 0.85));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      rechazar(new Error('No se pudo leer la imagen. Prueba con otra.'));
-    };
-    img.src = url;
-  });
-}

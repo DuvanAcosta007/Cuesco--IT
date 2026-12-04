@@ -9,7 +9,7 @@ import { codigoActa, fmt } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 
 // El administrador de IT compara la firma recibida con la real y la autoriza o la rechaza (con motivo).
-// Los demás usuarios, y las actas ya resueltas, solo la consultan.
+// Las actas ya resueltas solo se consultan.
 export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) {
   const { notificar } = useToast();
   const [rechazando, setRechazando] = useState(false);
@@ -19,7 +19,7 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
   if (!acta) return null;
   const codigo = codigoActa(acta.id);
   const estado = estadoFirma(acta);
-  const puedeResolver = user.rol === 'admin' && estado === 'por_verificar';
+  const puedeResolver = estado === 'por_verificar';
 
   const autorizar = () => {
     verificarFirma(acta.id, user);
@@ -51,7 +51,8 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
               <img src={acta.firma} alt={`Firma recibida de ${acta.colaborador}`} className="max-h-56 mx-auto" />
             </div>
             <figcaption className="text-xs text-ink-muted mt-2 space-y-0.5">
-              <p>Recibida el {fmt(acta.fechaFirma)} · {acta.firmaOrigen === 'imagen' ? 'imagen subida por el colaborador' : 'dibujada con el dedo'}.</p>
+              <p>Recibida el {fmt(acta.fechaFirma)}. Dibujada en vivo{acta.firmaEvidencia ? ` con ${{ touch: 'el dedo', pen: 'un lápiz', mouse: 'el mouse' }[acta.firmaEvidencia.puntero] ?? 'el dispositivo'} (${acta.firmaEvidencia.trazos} trazos, ${(acta.firmaEvidencia.duracionMs / 1000).toFixed(1)} s)` : ''}.</p>
+              {acta.cedulaConfirmada && <p>El colaborador escribió su cédula y coincide con la del acta.</p>}
               {acta.firmaHuella && <p className="font-mono break-all">Huella del acta (SHA-256): {acta.firmaHuella}</p>}
             </figcaption>
           </figure>
@@ -66,8 +67,8 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
         {puedeResolver && !rechazando && (
           <>
             <p className="text-sm text-ink-soft rounded-lg bg-accent-50 border border-accent-200 text-accent-700 p-3">
-              Compara la firma con la de la cédula o con un documento firmado por el colaborador. Una imagen cualquiera no
-              debe autorizarse: si dudas, rechaza y pide que firme de nuevo.
+              Compara la firma con la de la cédula o con un documento firmado por el colaborador. Si dudas de que
+              sea suya, rechaza y pide que firme de nuevo.
             </p>
             <div className="flex flex-wrap justify-end gap-3">
               <Button variante="secundario" onClick={onCerrar}>Cerrar</Button>
@@ -96,9 +97,6 @@ export default function ModalVerificarFirma({ acta, user, onCerrar, onCambio }) 
           </form>
         )}
 
-        {estado === 'por_verificar' && !puedeResolver && (
-          <p className="text-sm text-ink-soft">Solo el administrador de IT puede verificar esta firma.</p>
-        )}
         {!puedeResolver && (
           <div className="flex justify-end"><Button variante="secundario" onClick={onCerrar}>Cerrar</Button></div>
         )}

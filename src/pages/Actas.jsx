@@ -128,8 +128,8 @@ function ActasContenido({ user, onNavigate }) {
     <>
       <Page>
         <PageHeader titulo="Actas de equipos" descripcion="Entrega, devolución o préstamo temporal de equipos en planta.">
-          <Button onClick={abrirNueva}>+ Nueva acta</Button>
-          <Button variante="secundario" onClick={exportar} disabled={!visibles.length}>
+          <Button variante="acento" onClick={abrirNueva}>+ Nueva acta</Button>
+          <Button variante="claro" onClick={exportar} disabled={!visibles.length}>
             Exportar CSV
           </Button>
         </PageHeader>
@@ -256,7 +256,7 @@ function ActasContenido({ user, onNavigate }) {
 
 export default function Actas(props) {
   return (
-    <ConCarga>
+    <ConCarga clave="actas" esqueleto={{ banner: true }}>
       <ActasContenido {...props} />
     </ConCarga>
   );

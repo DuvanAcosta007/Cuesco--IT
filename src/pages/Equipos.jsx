@@ -128,8 +128,8 @@ function EquiposContenido({ user }) {
     <>
       <Page>
         <PageHeader titulo="Inventario de equipos" descripcion="Registro técnico de cada dispositivo de la planta, con su estado y responsable.">
-          <Button onClick={abrirNuevo}>+ Nuevo equipo</Button>
-          <Button variante="secundario" onClick={exportar} disabled={!visibles.length}>
+          <Button variante="acento" onClick={abrirNuevo}>+ Nuevo equipo</Button>
+          <Button variante="claro" onClick={exportar} disabled={!visibles.length}>
             Exportar CSV
           </Button>
         </PageHeader>
@@ -254,7 +254,7 @@ function EquiposContenido({ user }) {
 
 export default function Equipos(props) {
   return (
-    <ConCarga>
+    <ConCarga clave="equipos" esqueleto={{ banner: true }}>
       <EquiposContenido {...props} />
     </ConCarga>
   );

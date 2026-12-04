@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
-import logoEstero from '../assets/logo-estero.webp';
+import PageHeader from '../components/ui/PageHeader';
 import Aparecer from '../components/ui/Aparecer';
 import Badge from '../components/ui/Badge';
 import Indicadores from '../components/ui/Indicadores';
@@ -74,26 +74,10 @@ function DashboardContenido({ user, onNavigate }) {
   return (
     <>
       <Page>
-        <section className="tarjeta-viva bg-linear-to-r from-brand-900 to-brand-700 border border-brand-800 rounded-2xl p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div>
-            <h1 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight">
-              Bienvenido, <span className="text-accent-400">{user.nombre}</span>
-            </h1>
-            <p className="text-brand-100 mt-2 text-sm md:text-base">
-              Panel de control de inventario y soporte técnico en <span className="text-white font-semibold">CuescoIT PALMA</span>.
-            </p>
-          </div>
-          {/* Indicativo de la empresa (el logo es de colores y va sobre fondo blanco) */}
-          <div className="shrink-0 self-start sm:self-auto bg-white rounded-xl px-4 py-3 shadow-md">
-            <img
-              src={logoEstero}
-              width="463"
-              height="140"
-              alt="Extractora El Estero. Transformando el campo en energía"
-              className="w-48 md:w-60 h-auto"
-            />
-          </div>
-        </section>
+        <PageHeader
+          titulo={<>Bienvenido, <span className="text-accent-400">{user.nombre}</span></>}
+          descripcion={<>Panel de control de inventario y soporte técnico en <span className="text-white font-semibold">CuescoIT PALMA</span>.</>}
+        />
 
         <Indicadores
           items={[
@@ -172,7 +156,7 @@ function DashboardContenido({ user, onNavigate }) {
 
 export default function Dashboard(props) {
   return (
-    <ConCarga esqueleto={{ banner: true, indicadores: true, filtros: false, tarjetas: true }}>
+    <ConCarga clave="dashboard" esqueleto={{ banner: true, indicadores: true, filtros: false, tarjetas: true }}>
       <DashboardContenido {...props} />
     </ConCarga>
   );

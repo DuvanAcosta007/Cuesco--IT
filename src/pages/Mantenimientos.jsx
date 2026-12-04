@@ -147,8 +147,8 @@ function MantenimientosContenido({ user }) {
     <>
       <Page>
         <PageHeader titulo="Centro de mantenimiento técnico" descripcion="Órdenes de servicio preventivo y correctivo de la planta.">
-          <Button onClick={abrirNueva}>+ Nueva orden de servicio</Button>
-          <Button variante="secundario" onClick={exportar} disabled={!visibles.length}>
+          <Button variante="acento" onClick={abrirNueva}>+ Nueva orden de servicio</Button>
+          <Button variante="claro" onClick={exportar} disabled={!visibles.length}>
             Exportar CSV
           </Button>
         </PageHeader>
@@ -273,7 +273,7 @@ function MantenimientosContenido({ user }) {
 
 export default function Mantenimientos(props) {
   return (
-    <ConCarga esqueleto={{ indicadores: true, tarjetas: true }}>
+    <ConCarga clave="mantenimientos" esqueleto={{ banner: true, indicadores: true, tarjetas: true }}>
       <MantenimientosContenido {...props} />
     </ConCarga>
   );

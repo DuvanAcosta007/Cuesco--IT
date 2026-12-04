@@ -364,3 +364,21 @@ html[data-movimiento='reducido'] *::after {
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== Logo animado (banner de las secciones): repite la animación de la carga inicial al pasar el cursor ===== */
+.logo-vivo { position: relative; cursor: pointer; line-height: 0; }
+.logo-vivo-base { display: block; width: 100%; height: auto; user-select: none; }
+.logo-vivo.animando .logo-vivo-base { visibility: hidden; }
+/* La escena de 612x408 se recorta al recuadro del logo (463x140, desplazado 85,134) */
+.logo-vivo-escena { position: absolute; inset: 0; overflow: hidden; }
+.logo-vivo-escena .capa {
+  position: absolute; left: -18.36%; top: -95.7%; width: 132.2%; max-width: none; height: auto; aspect-ratio: 612 / 408;
+  opacity: 0; animation-fill-mode: forwards; user-select: none; -webkit-user-drag: none;
+}
+.logo-vivo-escena .estero-engranaje { transform-origin: 26.5% 52%; animation: e-gira 1.1s cubic-bezier(.2,.8,.3,1.1) 0s; }
+.logo-vivo-escena .estero-palma { transform-origin: 26.5% 64%; animation: e-palma .9s cubic-bezier(.3,1.35,.5,1) .3s; }
+.logo-vivo-escena .estero-gota { transform-origin: 26.1% 56%; animation: e-gota .9s ease-in 1s; }
+.logo-vivo-escena .estero-nombre { animation: e-nombre .7s ease-out 1.35s; }
+.logo-vivo-escena .estero-lema { animation: e-lema .6s ease-out 1.8s; }
+@media (prefers-reduced-motion: reduce) { .logo-vivo-escena .capa { animation-duration: .01s !important; animation-delay: 0s !important; } }
+html[data-movimiento='reducido'] .logo-vivo-escena .capa { animation-duration: .01s !important; animation-delay: 0s !important; }

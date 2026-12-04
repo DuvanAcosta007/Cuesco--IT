@@ -60,7 +60,7 @@
          aplicación están listos (evento "app-lista", ver src/paginas.js) y pasaron al menos 5 s para que
          se aprecie el logo y el lema. Tope de 10 s por si algún recurso externo (fuentes) tarda de más. */
       (function () {
-        var inicio = Date.now(), MINIMO = 5000, TOPE = 10000, quitada = false;
+        var inicio = Date.now(), MINIMO = /^#\/firmar\//.test(location.hash) ? 1800 : 5000, TOPE = 10000, quitada = false;
         var cargada = document.readyState === 'complete', lista = !!window.__appLista;
         var CAJA = { x: 85, y: 134, w: 463 }; /* recuadro del logo dentro de la escena de 612x408 (px de las capas) */
         document.documentElement.classList.add('splash-activo');

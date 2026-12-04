@@ -22,6 +22,7 @@ const Dashboard = lazy(cargadores.dashboard);
 const Equipos = lazy(cargadores.equipos);
 const Actas = lazy(cargadores.actas);
 const Mantenimientos = lazy(cargadores.mantenimientos);
+const FirmarActa = lazy(cargadores.firmar);
 
 // publica: visible sin sesión · invitado: solo para quien aún no inició sesión
 const RUTAS = {
@@ -33,6 +34,8 @@ const RUTAS = {
   equipos: { Pagina: Equipos, titulo: 'Equipos' },
   actas: { Pagina: Actas, titulo: 'Actas' },
   mantenimientos: { Pagina: Mantenimientos, titulo: 'Mantenimientos' },
+  // Enlace que recibe el colaborador (#/firmar/<token>): pública y sin menú, solo ve su acta
+  firmar: { Pagina: FirmarActa, titulo: 'Firma de acta', publica: true, aislada: true },
 };
 
 // Decide a qué sección se puede entrar según haya o no sesión.
@@ -44,7 +47,9 @@ function resolverRuta(ruta, user) {
 }
 
 export default function App() {
-  const [ruta, navegar] = useRoute();
+  const [rutaCompleta, navegar] = useRoute();
+  const [ruta, ...resto] = rutaCompleta.split('/'); // "firmar/abc123" → ruta "firmar", parámetro "abc123"
+  const parametro = resto.join('/');
   const [user, setUser] = useState(() => sesion.get());
   const [panelAbierto, setPanelAbierto] = useState(false);
   const [splash, setSplash] = useState(null); // null | 'activo' | 'saliendo' (animación al iniciar sesión)
@@ -53,7 +58,7 @@ export default function App() {
   const contenido = useRef(null);
 
   const destino = resolverRuta(ruta, user);
-  const { Pagina, titulo } = RUTAS[destino];
+  const { Pagina, titulo, aislada } = RUTAS[destino];
 
   useEffect(() => {
     if (destino !== ruta) navegar(destino, { reemplazar: true });
@@ -96,6 +101,19 @@ export default function App() {
     setPanelAbierto(false);
     botonPanel.current?.focus();
   };
+
+  // La página de firma del colaborador va sola: sin menú, sin acceso al resto de la aplicación.
+  if (aislada) {
+    return (
+      <ToastProvider>
+        <main ref={contenido} tabIndex={-1} className="focus:outline-none bg-page text-ink">
+          <Suspense fallback={null}>
+            <Pagina key={parametro} parametro={parametro} />
+          </Suspense>
+        </main>
+      </ToastProvider>
+    );
+  }
 
   // Estructura única para todas las páginas: Header + contenido + Footer.
   return (

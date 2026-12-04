@@ -6,7 +6,10 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { actas, equipos, firmarActa, registrarActa } from '../services/data';
+import { actas, equipos, registrarActa } from '../services/data';
+import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
+import ModalEnviarFirma from '../components/ModalEnviarFirma';
+import ModalVerificarFirma from '../components/ModalVerificarFirma';
 import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA } from '../utils/constants';
 import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
@@ -31,13 +34,15 @@ function ActasContenido({ user, onNavigate }) {
 
   const { form, setForm, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [porEliminar, setPorEliminar] = useState(null);
+  const [paraEnviar, setParaEnviar] = useState(null);
+  const [paraRevisar, setParaRevisar] = useState(null);
 
   const refrescar = () => setLista(actas.listar());
 
   const visibles = lista.filter(
     (a) =>
       (!filtroTipo || a.tipo === filtroTipo) &&
-      (!filtroFirma || (filtroFirma === 'firmada') === Boolean(a.firmada)) &&
+      (!filtroFirma || estadoFirma(a) === filtroFirma) &&
       coincide(busqueda, codigoActa(a.id), a.colaborador, a.cedula, a.serie, a.dispositivo, a.modelo),
   );
 
@@ -82,14 +87,8 @@ function ActasContenido({ user, onNavigate }) {
       notificar(res.error, 'error');
       return;
     }
-    notificar(`Acta ${codigoActa(res.acta.id)} guardada. Queda pendiente de firma.`, 'exito');
+    notificar(`Acta ${codigoActa(res.acta.id)} guardada. Pulsa "Enviar a firmar" para mandársela al colaborador.`, 'exito');
     cerrar();
-    refrescar();
-  };
-
-  const firmar = (acta) => {
-    firmarActa(acta.id);
-    notificar(`Acta ${codigoActa(acta.id)} marcada como firmada.`, 'exito');
     refrescar();
   };
 
@@ -121,7 +120,7 @@ function ActasContenido({ user, onNavigate }) {
         { clave: 'tecnico', titulo: 'Técnico' },
         { clave: 'estadoFirma', titulo: 'Firma' },
       ],
-      visibles.map((a) => ({ ...a, numero: codigoActa(a.id), fechaTxt: fmt(a.fecha), estadoFirma: a.firmada ? 'Firmada' : 'Pendiente' })),
+      visibles.map((a) => ({ ...a, numero: codigoActa(a.id), fechaTxt: fmt(a.fecha), estadoFirma: ESTADOS_FIRMA[estadoFirma(a)].texto })),
     );
 
   return (
@@ -147,7 +146,9 @@ function ActasContenido({ user, onNavigate }) {
               todos: 'Todas',
               opciones: [
                 { valor: 'pendiente', texto: 'Pendientes de firma' },
-                { valor: 'firmada', texto: 'Firmadas' },
+                { valor: 'por_verificar', texto: 'Por verificar' },
+                { valor: 'verificada', texto: 'Firmadas' },
+                { valor: 'rechazada', texto: 'Rechazadas' },
               ],
             },
           ]}
@@ -177,11 +178,14 @@ function ActasContenido({ user, onNavigate }) {
               </Celda>
               <Celda className="text-ink-soft">{a.tecnico}</Celda>
               <Celda>
-                <Badge tono={a.firmada ? 'verde' : 'ambar'}>{a.firmada ? 'Firmada' : 'Pendiente'}</Badge>
+                <Badge tono={ESTADOS_FIRMA[estadoFirma(a)].tono}>{ESTADOS_FIRMA[estadoFirma(a)].texto}</Badge>
+                {estadoFirma(a) === 'rechazada' && a.motivoRechazo && <p className="text-xs text-danger-700 mt-1 max-w-48">{a.motivoRechazo}</p>}
               </Celda>
               <Celda>
                 <div className="flex justify-end gap-2">
-                  {!a.firmada && <Button tamano="sm" onClick={() => firmar(a)}>Marcar firmada</Button>}
+                  {['pendiente', 'rechazada'].includes(estadoFirma(a)) && <Button tamano="sm" onClick={() => setParaEnviar(a)}>Enviar a firmar</Button>}
+                  {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => setParaRevisar(a)}>{esAdmin ? 'Revisar firma' : 'Ver firma'}</Button>}
+                  {estadoFirma(a) === 'verificada' && a.firma && <Button variante="secundario" tamano="sm" onClick={() => setParaRevisar(a)}>Ver firma</Button>}
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
                   {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
                 </div>
@@ -241,6 +245,9 @@ function ActasContenido({ user, onNavigate }) {
           </form>
         )}
       </Modal>
+
+      {paraEnviar && <ModalEnviarFirma acta={paraEnviar} onCerrar={() => setParaEnviar(null)} onCambio={refrescar} />}
+      {paraRevisar && <ModalVerificarFirma acta={paraRevisar} user={user} onCerrar={() => setParaRevisar(null)} onCambio={refrescar} />}
 
       <ConfirmModal
         abierto={porEliminar !== null}

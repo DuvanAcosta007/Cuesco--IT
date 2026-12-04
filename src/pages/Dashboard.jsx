@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
+import { estadoFirma } from '../utils/firma';
 import PageHeader from '../components/ui/PageHeader';
 import Aparecer from '../components/ui/Aparecer';
 import Badge from '../components/ui/Badge';
@@ -52,7 +53,7 @@ function DashboardContenido({ user, onNavigate }) {
     estado,
     total: listaEquipos.filter((e) => e.estado === estado).length,
   }));
-  const actasPendientes = listaActas.filter((a) => !a.firmada).length;
+  const actasPendientes = listaActas.filter((a) => estadoFirma(a) !== 'verificada').length;
   const ordenesAbiertas = listaOrdenes.filter((o) => estadoDe(o) !== 'Cerrada').length;
 
   const actividad = [

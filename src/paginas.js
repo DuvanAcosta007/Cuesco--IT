@@ -15,6 +15,7 @@ export const cargadores = {
   equipos: () => import('./pages/Equipos'),
   actas: () => import('./pages/Actas'),
   mantenimientos: () => import('./pages/Mantenimientos'),
+  firmar: () => import('./pages/FirmarActa'),
 };
 
 const imagen = (src) =>

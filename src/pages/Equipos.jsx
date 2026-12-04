@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Page from '../components/ui/Page';
+import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import PageHeader from '../components/ui/PageHeader';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
@@ -7,7 +8,7 @@ import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { equipos, eliminarEquipo, historialEquipo, serieDuplicada } from '../services/data';
-import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, TONO_TIPO_ACTA } from '../utils/constants';
+import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO } from '../utils/constants';
 import { codigoEquipo, coincide, exportarCSV, fmtFecha } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
@@ -117,7 +118,7 @@ function EquiposContenido({ user }) {
         const { actas, ordenes } = historialEquipo(hojaDeVida.id);
         return [
           ...actas.map((a) =>
-            itemActa(a, { detalle: a.colaborador, badge: <Badge tono={TONO_TIPO_ACTA[a.tipo]}>{a.firmada ? 'Firmada' : 'Pendiente de firma'}</Badge> }),
+            itemActa(a, { detalle: a.colaborador, badge: <Badge tono={ESTADOS_FIRMA[estadoFirma(a)].tono}>{ESTADOS_FIRMA[estadoFirma(a)].texto}</Badge> }),
           ),
           ...ordenes.map((o) => itemOrden(o, o.desc)),
         ].sort(masRecientePrimero);

@@ -3,6 +3,7 @@
 // sin tocar las páginas.
 import { Store } from '../utils/store';
 import { SEED } from './seed';
+import { estadoFirma } from '../utils/firma';
 
 const ahora = () => new Date().toISOString();
 
@@ -82,6 +83,7 @@ export function registrarActa(datos, usuario) {
     tecnico: usuario.nombre,
     fecha: ahora(),
     firmada: false,
+    estadoFirma: 'pendiente',
     fechaFirma: null,
   });
 
@@ -94,7 +96,72 @@ export function registrarActa(datos, usuario) {
   return { ok: true, acta };
 }
 
-export const firmarActa = (id) => actas.actualizar(id, { firmada: true, fechaFirma: ahora() });
+// ---------- Firma de actas por enlace ----------
+// El colaborador NO tiene cuenta: recibe un enlace con un token aleatorio y solo puede ver y firmar su acta.
+// El administrador de IT revisa la firma (puede ser una imagen cualquiera) y solo entonces el acta queda autorizada.
+// En el backend el token se guardará como hash, y la IP y el momento de la firma los registrará el servidor.
+
+const VIGENCIA_ENLACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+const nuevoToken = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+};
+
+const vigente = (acta) => acta.token && acta.tokenExpira && new Date(acta.tokenExpira) > new Date();
+
+// Devuelve el token vigente del acta (o crea uno nuevo) para armar el enlace de firma.
+export function generarEnlaceFirma(id) {
+  const acta = actas.obtener(id);
+  if (!acta) return { ok: false, error: 'El acta ya no existe.' };
+  const estado = estadoFirma(acta);
+  if (estado === 'verificada' || estado === 'por_verificar') return { ok: false, error: 'Esta acta ya fue firmada.' };
+  if (vigente(acta)) return { ok: true, token: acta.token };
+  const token = nuevoToken();
+  actas.actualizar(id, { token, tokenExpira: new Date(Date.now() + VIGENCIA_ENLACE_MS).toISOString() });
+  return { ok: true, token };
+}
+
+export const guardarContacto = (id, { celular, correo }) => actas.actualizar(id, { celular: celular.trim(), correo: correo.trim() });
+
+// Datos mínimos que ve el colaborador (sin técnico, sin cédula completa, sin ids internos de otros registros).
+export function actaPorToken(token) {
+  const acta = token ? actas.listar().find((a) => a.token === token) : null;
+  if (!acta) return { estado: 'invalido', acta: null };
+  const publica = {
+    id: acta.id, tipo: acta.tipo, fecha: acta.fecha, colaborador: acta.colaborador, cedula: acta.cedula,
+    area: acta.area, cargo: acta.cargo, dispositivo: acta.dispositivo, modelo: acta.modelo, serie: acta.serie,
+    obs: acta.obs, motivoRechazo: acta.motivoRechazo ?? '', fechaFirma: acta.fechaFirma, fechaVerificacion: acta.fechaVerificacion ?? null,
+  };
+  const estadoActa = estadoFirma(acta);
+  if (estadoActa === 'verificada' || estadoActa === 'por_verificar') return { estado: estadoActa, acta: publica };
+  if (!vigente(acta)) return { estado: 'vencido', acta: null };
+  return { estado: 'firmable', acta: publica };
+}
+
+export function firmarConToken(token, { firma, origen, huella, dispositivo }) {
+  const { estado } = actaPorToken(token);
+  if (estado !== 'firmable') return { ok: false, error: 'Este enlace ya no permite firmar.' };
+  const acta = actas.listar().find((a) => a.token === token);
+  actas.actualizar(acta.id, {
+    estadoFirma: 'por_verificar', firmada: false, firma, firmaOrigen: origen, firmaHuella: huella,
+    firmaDispositivo: dispositivo, fechaFirma: ahora(), motivoRechazo: '',
+  });
+  return { ok: true };
+}
+
+export function verificarFirma(id, usuario) {
+  actas.actualizar(id, { estadoFirma: 'verificada', firmada: true, verificadaPor: usuario.nombre, fechaVerificacion: ahora(), motivoRechazo: '' });
+}
+
+// La firma rechazada se descarta y el mismo enlace vuelve a servir (con vigencia renovada) para firmar de nuevo.
+export function rechazarFirma(id, usuario, motivo) {
+  actas.actualizar(id, {
+    estadoFirma: 'rechazada', firmada: false, firma: null, firmaOrigen: null, fechaFirma: null,
+    motivoRechazo: motivo.trim(), verificadaPor: usuario.nombre, fechaVerificacion: ahora(),
+    tokenExpira: new Date(Date.now() + VIGENCIA_ENLACE_MS).toISOString(),
+  });
+}
 
 // ---------- Órdenes de mantenimiento ----------
 

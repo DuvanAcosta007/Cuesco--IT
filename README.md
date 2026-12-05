@@ -3,8 +3,9 @@
 Plataforma interna para gestionar el inventario de equipos tecnológicos de la planta, sus actas de
 entrega/devolución y las órdenes de mantenimiento.
 
-**Estado actual:** frontend completo con datos de demostración guardados en el navegador
-(`localStorage`). El backend y la base de datos se conectarán después (ver [Hoja de ruta](#hoja-de-ruta)).
+**Estado actual:** frontend completo + **backend con PostgreSQL** (carpeta [`backend/`](backend/README.md)).
+La página funciona de dos maneras: con `VITE_API_URL` usa la API y la base de datos en la nube; sin ella corre en
+modo demostración con datos guardados en el navegador (`localStorage`).
 
 ## Módulos
 
@@ -14,7 +15,7 @@ entrega/devolución y las órdenes de mantenimiento.
 | **Equipos** | Alta, edición y búsqueda de equipos (código `EQ-0001`), serie única, hoja de vida con historial de actas y órdenes, exportación a CSV. |
 | **Actas** | Entrega, devolución y préstamo temporal sobre equipos del inventario. Numeración `ACT-0001`, firma, impresión/PDF y exportación a CSV. Actualiza el estado del equipo automáticamente. |
 | **Mantenimientos** | Órdenes `OS-0001` preventivas/correctivas con flujo Abierta → En proceso → Cerrada. Mueve el equipo a "En mantenimiento" y lo libera al cerrar. |
-| **Usuarios** | Registro, inicio de sesión por usuario o cédula y recuperación de contraseña. Roles: administrador (puede eliminar) y técnico. |
+| **Usuarios** | Registro, inicio de sesión por usuario o cédula y recuperación de contraseña. Todos los usuarios son administradores del área de IT. |
 
 ## Cómo ejecutarlo
 
@@ -36,7 +37,7 @@ src/
 │   └── ui/            Page, AuthCard, Button, Card, Input, Modal, ConfirmModal, Badge, Stat, PageHeader, ToastProvider
 ├── hooks/             useRoute (rutas con #/), useToast (avisos)
 ├── pages/             Home, Login, Registro, ResetPassword, Dashboard, Equipos, Actas, Mantenimientos
-├── services/          data.js (acceso a datos), auth.js (usuarios), seed.js (datos demo)
+├── services/          data.js / auth.js (eligen API o demo), dataApi.js + authApi.js + api.js (backend), dataLocal.js + authLocal.js + seed.js (demo)
 └── utils/             helpers, constants, store, hash, imprimirActa
 ```
 
@@ -58,14 +59,11 @@ Para cambiar los colores del sitio completo basta editar ese archivo.
 
 ## Hoja de ruta
 
-1. **Backend y base de datos** (recomendado: Node + Express/Fastify con PostgreSQL, o Laravel con MySQL).
-   Tablas sugeridas: `usuarios`, `equipos`, `actas`, `ordenes_mantenimiento`.
-2. **Autenticación real:** contraseñas con bcrypt/argon2 en el servidor y sesión con JWT o cookie segura.
-   El hash actual del frontend es solo para la demostración.
-3. **Datos personales:** nombres y cédulas de colaboradores deben guardarse en el servidor con acceso
-   controlado (Ley 1581 de 2012, protección de datos personales).
-4. Módulo de **usuarios y roles** para el administrador, reportes y adjuntos (fotos del equipo, acta firmada).
-5. Pruebas automáticas (Vitest + Testing Library) y despliegue.
+1. ✅ **Backend y base de datos** (Node + Express + PostgreSQL) y **autenticación real** (bcrypt + JWT). Ver [`backend/README.md`](backend/README.md).
+2. Publicar en la nube (base en Neon/Supabase, API en Render/Railway) con HTTPS y copias de seguridad.
+3. **Datos personales:** nombres y cédulas de colaboradores deben tratarse con acceso controlado (Ley 1581 de 2012).
+4. Envío automático de WhatsApp y correo con el enlace de firma (requiere proveedor).
+5. Reportes, adjuntos (fotos del equipo) y pruebas automáticas del frontend.
 
 ## Notas
 

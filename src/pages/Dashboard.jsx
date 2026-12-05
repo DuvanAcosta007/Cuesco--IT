@@ -1,14 +1,33 @@
 import { useState } from 'react';
 import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
-import Stat from '../components/ui/Stat';
 import Button from '../components/ui/Button';
+import { estadoFirma } from '../utils/firma';
+import PageHeader from '../components/ui/PageHeader';
+import Aparecer from '../components/ui/Aparecer';
 import Badge from '../components/ui/Badge';
+import Indicadores from '../components/ui/Indicadores';
+import ListaActividad from '../components/ui/ListaActividad';
+import ConCarga from '../components/ui/ConCarga';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { equipos, actas, ordenes, restablecerDemo } from '../services/data';
-import { ESTADOS_EQUIPO, TONO_TIPO_ACTA, TONO_ESTADO_ORDEN } from '../utils/constants';
-import { codigoActa, codigoOrden, fmt } from '../utils/helpers';
+import { equipos, actas, ordenes, restablecerDemo, MODO_API } from '../services/data';
+import { ESTADOS_EQUIPO, TONO_TIPO_ACTA } from '../utils/constants';
+import { estadoDe } from '../utils/helpers';
+import { itemActa, itemOrden, masRecientePrimero } from '../utils/actividad';
 import { sesion } from '../utils/store';
+import { useVisible } from '../hooks/useVisible';
+
+// Barra de estado del inventario: se llena cuando llega a la pantalla
+function BarraEstado({ porEstado, total }) {
+  const [ref, visible] = useVisible({ umbral: 0.5 });
+  return (
+    <div ref={ref} className="flex h-3 rounded-full overflow-hidden bg-page border border-line" role="img" aria-label="Distribución de equipos por estado">
+      {porEstado.map((p) => (
+        <div key={p.estado} className={`${COLOR_ESTADO[p.estado]} ${visible ? 'barra-llena' : 'scale-x-0'}`} style={{ width: `${(p.total / total) * 100}%` }} />
+      ))}
+    </div>
+  );
+}
 
 const COLOR_ESTADO = {
   Disponible: 'bg-brand-500',
@@ -23,7 +42,7 @@ const ACCESOS = [
   { ruta: 'mantenimientos', icono: '🔧', titulo: 'Mantenimientos', texto: 'Órdenes de servicio preventivo y correctivo.', color: 'text-accent-700' },
 ];
 
-export default function Dashboard({ user, onNavigate }) {
+function DashboardContenido({ user, onNavigate }) {
   const [confirmarReset, setConfirmarReset] = useState(false);
 
   const listaEquipos = equipos.listar();
@@ -34,26 +53,16 @@ export default function Dashboard({ user, onNavigate }) {
     estado,
     total: listaEquipos.filter((e) => e.estado === estado).length,
   }));
-  const actasPendientes = listaActas.filter((a) => !a.firmada).length;
-  const ordenesAbiertas = listaOrdenes.filter((o) => (o.estado ?? 'Abierta') !== 'Cerrada').length;
+  const actasPendientes = listaActas.filter((a) => estadoFirma(a) !== 'verificada').length;
+  const ordenesAbiertas = listaOrdenes.filter((o) => estadoDe(o) !== 'Cerrada').length;
 
   const actividad = [
-    ...listaActas.map((a) => ({
-      clave: `a${a.id}`,
-      fecha: a.fecha,
-      titulo: `${codigoActa(a.id)} · ${a.tipo}`,
-      detalle: `${a.dispositivo} ${a.serie} · ${a.colaborador}`,
-      badge: <Badge tono={TONO_TIPO_ACTA[a.tipo]}>Acta</Badge>,
-    })),
-    ...listaOrdenes.map((o) => ({
-      clave: `o${o.id}`,
-      fecha: o.fecha,
-      titulo: `${codigoOrden(o.id)} · ${o.tipo}`,
-      detalle: o.equipo,
-      badge: <Badge tono={TONO_ESTADO_ORDEN[o.estado ?? 'Abierta']}>{o.estado ?? 'Abierta'}</Badge>,
-    })),
+    ...listaActas.map((a) =>
+      itemActa(a, { detalle: `${a.dispositivo} ${a.serie} · ${a.colaborador}`, badge: <Badge tono={TONO_TIPO_ACTA[a.tipo]}>Acta</Badge> }),
+    ),
+    ...listaOrdenes.map((o) => itemOrden(o, o.equipo)),
   ]
-    .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+    .sort(masRecientePrimero)
     .slice(0, 6);
 
   const reiniciarDemo = () => {
@@ -66,30 +75,24 @@ export default function Dashboard({ user, onNavigate }) {
   return (
     <>
       <Page>
-        <section className="bg-linear-to-r from-brand-900 to-brand-700 rounded-2xl p-6 md:p-8 shadow-md">
-          <h1 className="text-2xl md:text-4xl font-extrabold text-white tracking-tight">
-            Bienvenido, <span className="text-accent-400">{user.nombre}</span>
-          </h1>
-          <p className="text-brand-100 mt-2 text-sm md:text-base">
-            Panel de control de inventario y soporte técnico en <span className="text-white font-semibold">CuescoIT PALMA</span>.
-          </p>
-        </section>
+        <PageHeader
+          titulo={<>Bienvenido, <span className="text-accent-400">{user.nombre}</span></>}
+          descripcion={<>Panel de control de inventario y soporte técnico en <span className="text-white font-semibold">CuescoIT PALMA</span>.</>}
+        />
 
-        <section aria-label="Indicadores" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat etiqueta="Equipos registrados" valor={listaEquipos.length} detalle={`${porEstado[0].total} disponibles`} acento="verde" />
-          <Stat etiqueta="En mantenimiento" valor={porEstado[2].total} detalle="Fuera de servicio por ahora" acento="ambar" />
-          <Stat etiqueta="Actas por firmar" valor={actasPendientes} detalle={`${listaActas.length} actas en total`} acento={actasPendientes ? 'ambar' : 'verde'} />
-          <Stat etiqueta="Órdenes abiertas" valor={ordenesAbiertas} detalle={`${listaOrdenes.length} órdenes en total`} acento={ordenesAbiertas ? 'rojo' : 'verde'} />
-        </section>
+        <Indicadores
+          items={[
+            { etiqueta: 'Equipos registrados', valor: listaEquipos.length, detalle: `${porEstado[0].total} disponibles`, acento: 'verde' },
+            { etiqueta: 'En mantenimiento', valor: porEstado[2].total, detalle: 'Fuera de servicio por ahora', acento: 'ambar' },
+            { etiqueta: 'Actas por firmar', valor: actasPendientes, detalle: `${listaActas.length} actas en total`, acento: actasPendientes ? 'ambar' : 'verde' },
+            { etiqueta: 'Órdenes abiertas', valor: ordenesAbiertas, detalle: `${listaOrdenes.length} órdenes en total`, acento: ordenesAbiertas ? 'rojo' : 'verde' },
+          ]}
+        />
 
         {listaEquipos.length > 0 && (
           <Card>
             <h2 className="text-lg font-bold text-ink mb-4">Estado del inventario</h2>
-            <div className="flex h-3 rounded-full overflow-hidden bg-page border border-line" role="img" aria-label="Distribución de equipos por estado">
-              {porEstado.map((p) => (
-                <div key={p.estado} className={COLOR_ESTADO[p.estado]} style={{ width: `${(p.total / listaEquipos.length) * 100}%` }} />
-              ))}
-            </div>
+            <BarraEstado porEstado={porEstado} total={listaEquipos.length} />
             <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-soft">
               {porEstado.map((p) => (
                 <li key={p.estado} className="flex items-center gap-2">
@@ -102,12 +105,12 @@ export default function Dashboard({ user, onNavigate }) {
         )}
 
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          {ACCESOS.map((a) => (
+          {ACCESOS.map((a, i) => (
+            <Aparecer key={a.ruta} retraso={i} className="h-full">
             <button
-              key={a.ruta}
               type="button"
               onClick={() => onNavigate(a.ruta)}
-              className="group text-left bg-surface border border-line hover:border-brand-600 rounded-2xl p-6 transition-all duration-200 shadow-sm hover:shadow-md flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="tarjeta-viva group text-left h-full w-full bg-surface border border-line rounded-2xl p-6 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <div>
                 <div className="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform" aria-hidden="true">
@@ -118,6 +121,7 @@ export default function Dashboard({ user, onNavigate }) {
               </div>
               <span className={`mt-6 text-sm font-semibold ${a.color} group-hover:translate-x-1 transition-transform`}>Abrir &rarr;</span>
             </button>
+            </Aparecer>
           ))}
         </section>
 
@@ -126,24 +130,11 @@ export default function Dashboard({ user, onNavigate }) {
           {actividad.length === 0 ? (
             <p className="text-sm text-ink-soft">Aún no hay actividad registrada.</p>
           ) : (
-            <ul className="divide-y divide-line">
-              {actividad.map((a) => (
-                <li key={a.clave} className="py-3 flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">{a.titulo}</p>
-                    <p className="text-xs text-ink-soft truncate">{a.detalle}</p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs text-ink-muted hidden sm:inline">{fmt(a.fecha)}</span>
-                    {a.badge}
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <ListaActividad items={actividad} fechaAparte />
           )}
         </Card>
 
-        {user.rol === 'admin' && (
+        {user.rol === 'admin' && !MODO_API && (
           <div className="text-center">
             <Button variante="fantasma" tamano="sm" onClick={() => setConfirmarReset(true)}>
               Restablecer datos de demostración
@@ -161,5 +152,13 @@ export default function Dashboard({ user, onNavigate }) {
         onCancelar={() => setConfirmarReset(false)}
       />
     </>
+  );
+}
+
+export default function Dashboard(props) {
+  return (
+    <ConCarga clave="dashboard" esqueleto={{ banner: true, indicadores: true, filtros: false, tarjetas: true }}>
+      <DashboardContenido {...props} />
+    </ConCarga>
   );
 }

@@ -41,3 +41,6 @@ export function exportarCSV(nombreArchivo, columnas, filas) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// Las órdenes antiguas no tenían estado: se consideran abiertas.
+export const estadoDe = (orden) => orden.estado ?? 'Abierta';

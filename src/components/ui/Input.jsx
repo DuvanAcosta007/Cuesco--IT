@@ -2,9 +2,23 @@ import { useId } from 'react';
 
 // Campo de formulario reutilizable: input, select o textarea con etiqueta y mensaje de error.
 //   <Input label="Nombre" value={v} onChange={...} error="Obligatorio" />
-//   <Input as="select" label="Tipo">{opciones}</Input>
+//   <Input as="select" label="Tipo" opciones={TIPOS} />                    (lista de textos)
+//   <Input as="select" label="Firma" todos="Todas" opciones={[{ valor: 'a', texto: 'A' }]} />
+//   <Input as="select" label="Tipo">{...<option>}</Input>                  (opciones a mano)
 //   <Input as="textarea" rows="3" label="Observaciones" />
-export default function Input({ label, error, as: Etiqueta = 'input', className = '', id, children, ...props }) {
+// opciones: lista de textos o de { valor, texto }. todos: texto de la opción vacía ("Todos", "Selecciona…").
+function listaDeOpciones(opciones, todos) {
+  return (
+    <>
+      {todos !== undefined && <option value="">{todos}</option>}
+      {opciones.map((o) =>
+        typeof o === 'string' ? <option key={o}>{o}</option> : <option key={o.valor} value={o.valor}>{o.texto}</option>,
+      )}
+    </>
+  );
+}
+
+export default function Input({ label, error, as: Etiqueta = 'input', className = '', id, opciones, todos, children, ...props }) {
   const idAuto = useId();
   const idCampo = id ?? idAuto;
   const idError = `${idCampo}-error`;
@@ -25,7 +39,7 @@ export default function Input({ label, error, as: Etiqueta = 'input', className 
         }`}
         {...props}
       >
-        {children}
+        {opciones ? listaDeOpciones(opciones, todos) : children}
       </Etiqueta>
       {error && (
         <p id={idError} className="mt-1 text-xs text-danger-700">

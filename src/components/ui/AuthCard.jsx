@@ -1,7 +1,8 @@
 // Tarjeta común de Login, Registro y Recuperar acceso (título, aviso opcional, formulario y pie).
-export default function AuthCard({ titulo, subtitulo, aviso, pie, children }) {
+// compacto: sin márgenes propios, para colocarla dentro de otra escena (login animado).
+export default function AuthCard({ titulo, subtitulo, aviso, pie, compacto = false, children }) {
   return (
-    <div className="flex justify-center px-4 py-12 md:py-16">
+    <div className={compacto ? 'flex justify-center' : 'flex justify-center px-4 py-12 md:py-16'}>
       <div className="w-full max-w-md bg-surface border border-line rounded-2xl shadow-lg overflow-hidden">
         <div className="h-1.5 bg-linear-to-r from-brand-700 to-accent-400" />
         <div className="p-8">

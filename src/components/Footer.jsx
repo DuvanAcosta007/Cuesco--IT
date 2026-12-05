@@ -1,11 +1,6 @@
 import Logo from './Logo';
+import { MODULOS } from '../utils/navegacion';
 
-const MODULOS = [
-  { ruta: 'dashboard', texto: 'Dashboard' },
-  { ruta: 'equipos', texto: 'Equipos' },
-  { ruta: 'actas', texto: 'Actas' },
-  { ruta: 'mantenimientos', texto: 'Mantenimientos' },
-];
 
 // Pie de página único de toda la aplicación.
 export default function Footer({ user, onNavigate }) {

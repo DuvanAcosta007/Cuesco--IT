@@ -5,10 +5,16 @@ import { useEffect, useId, useRef } from 'react';
 export default function Modal({ abierto, titulo, onCerrar, ancho = 'max-w-lg', children }) {
   const idTitulo = useId();
   const panel = useRef(null);
+  // onCerrar suele ser una función nueva en cada render; se guarda en una ref para que el
+  // efecto de abajo solo corra al abrir/cerrar (si no, robaba el foco en cada tecla escrita).
+  const cerrar = useRef(onCerrar);
+  useEffect(() => {
+    cerrar.current = onCerrar;
+  });
 
   useEffect(() => {
     if (!abierto) return undefined;
-    const alPulsar = (e) => e.key === 'Escape' && onCerrar();
+    const alPulsar = (e) => e.key === 'Escape' && cerrar.current();
     document.addEventListener('keydown', alPulsar);
     const overflowPrevio = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -17,13 +23,13 @@ export default function Modal({ abierto, titulo, onCerrar, ancho = 'max-w-lg', c
       document.removeEventListener('keydown', alPulsar);
       document.body.style.overflow = overflowPrevio;
     };
-  }, [abierto, onCerrar]);
+  }, [abierto]);
 
   if (!abierto) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onCerrar()}
     >
       <div

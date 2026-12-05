@@ -1,0 +1,58 @@
+import { z } from 'zod';
+
+// Texto obligatorio, sin espacios sobrantes.
+export const texto = (msg, max = 200) => z.string({ error: msg }).trim().min(1, msg).max(max, `Máximo ${max} caracteres.`);
+export const textoOpcional = (max = 500) => z.string().trim().max(max, `Máximo ${max} caracteres.`).default('');
+
+export const TIPOS_ACTA = ['Entrega', 'Devolución', 'Préstamo temporal'];
+export const TIPOS_ORDEN = ['Preventivo', 'Correctivo'];
+export const ESTADOS_ORDEN = ['Abierta', 'En proceso', 'Cerrada'];
+export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
+
+export const cedulaSchema = z.string({ error: 'Escribe la cédula.' }).trim().regex(/^\d{5,12}$/, 'La cédula debe tener entre 5 y 12 dígitos.');
+export const claveSchema = z.string({ error: 'Escribe la contraseña.' }).min(6, 'La contraseña debe tener mínimo 6 caracteres.').max(100, 'La contraseña es demasiado larga.');
+export const idSchema = z.coerce.number().int().positive();
+
+export const equipoSchema = z.object({
+  tipo: texto('Selecciona el tipo.', 60),
+  marca: texto('Indica la marca.', 80),
+  modelo: texto('Indica el modelo.', 80),
+  serie: texto('Indica el número de serie.', 80),
+  area: texto('Selecciona el área.', 60),
+  estado: z.enum(ESTADOS_EQUIPO, { error: 'Estado no válido.' }).default('Disponible'),
+  responsable: z.string().trim().max(120).optional(), // sin enviar = no se cambia
+  fechaIngreso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha de ingreso no es válida.').optional(),
+  obs: textoOpcional(1000),
+});
+
+export const actaSchema = z.object({
+  tipo: z.enum(TIPOS_ACTA, { error: 'Tipo de acta no válido.' }),
+  colaborador: texto('Indica el nombre del colaborador.', 120),
+  cedula: cedulaSchema,
+  area: texto('Selecciona el área.', 60),
+  cargo: textoOpcional(120),
+  equipoId: idSchema.refine(Boolean, 'Selecciona el equipo.'),
+  obs: textoOpcional(1000),
+  celular: textoOpcional(20),
+  correo: z.union([z.literal(''), z.email('El correo no es válido.')]).default(''),
+});
+
+export const ordenSchema = z.object({
+  equipoId: idSchema,
+  tipo: z.enum(TIPOS_ORDEN, { error: 'Tipo de orden no válido.' }),
+  desc: texto('Describe el trabajo.', 1000),
+});
+
+export const FIRMA_MAX_BYTES = 700_000;
+export const firmaSchema = z.object({
+  cedula: z.string({ error: 'Escribe la cédula.' }),
+  firma: z.string({ error: 'Falta la firma.' }).regex(/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/, 'La firma debe ser una imagen PNG o JPG.').max(FIRMA_MAX_BYTES, 'La imagen de la firma es demasiado pesada.'),
+  origen: z.enum(['dibujada', 'imagen'], { error: 'Origen de la firma no válido.' }),
+  evidencia: z.object({
+    trazos: z.number().int().min(0).max(500).optional(),
+    puntos: z.number().int().min(0).max(100_000).optional(),
+    duracionMs: z.number().min(0).max(3_600_000).optional(),
+    puntero: z.string().max(20).optional(),
+  }).default({}),
+  huella: z.string().regex(/^[a-f0-9]{64}$/).nullable().optional(),
+});

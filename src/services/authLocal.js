@@ -3,9 +3,9 @@
 import { usuarios } from './dataLocal';
 import { sha256 } from '../utils/hash';
 import { sesion } from '../utils/store';
+import { errorClave } from '../utils/clave';
 
 const hashClave = (usuario, clave) => sha256(`${usuario.toLowerCase()}:${clave}`);
-const MIN_CLAVE = 6;
 
 // Comprobación común de Registro y Recuperar acceso. Devuelve los errores por campo, o null si coinciden.
 export const errorConfirmacion = (clave, confirmar) =>
@@ -16,8 +16,8 @@ export const errorConfirmacion = (clave, confirmar) =>
 const sinClave = ({ id, nombre, usuario, cargo, cedula }) => ({ id, nombre, usuario, cargo, cedula, rol: usuario === 'admin' ? 'superadmin' : 'admin' });
 
 const buscar = (identificador) => {
-  const q = identificador.trim().toLowerCase();
-  return usuarios.listar().find((u) => u.usuario.toLowerCase() === q || u.cedula === q) ?? null;
+  const q = identificador.trim();
+  return usuarios.listar().find((u) => u.usuario === q || u.cedula === q) ?? null;
 };
 
 export function iniciarSesion(identificador, clave) {
@@ -31,7 +31,8 @@ export function iniciarSesion(identificador, clave) {
 export function registrarUsuario({ nombre, cedula, cargo, clave }) {
   if (!/^\d{5,12}$/.test(cedula.trim())) return { ok: false, campo: 'cedula', error: 'La cédula debe tener entre 5 y 12 dígitos.' };
   if (buscar(cedula)) return { ok: false, campo: 'cedula', error: 'Ya existe un usuario con esa cédula.' };
-  if (clave.length < MIN_CLAVE) return { ok: false, campo: 'clave', error: `La contraseña debe tener mínimo ${MIN_CLAVE} caracteres.` };
+  const eClave = errorClave(clave);
+  if (eClave) return { ok: false, campo: 'clave', error: eClave };
 
   const usuario = cedula.trim();
   usuarios.crear({
@@ -52,10 +53,11 @@ export function actualizarCuenta({ claveActual, usuario, claveNueva }) {
   const nombre = usuario === undefined ? u.usuario : usuario.trim();
   if (usuario !== undefined) {
     if (!/^[A-Za-z0-9._-]{3,30}$/.test(nombre)) return { ok: false, campo: 'usuario', error: 'Usa de 3 a 30 letras, números, punto, guion o guion bajo (sin espacios).' };
-    const otro = usuarios.listar().some((x) => x.id !== u.id && (x.usuario.toLowerCase() === nombre.toLowerCase() || x.cedula === nombre));
+    const otro = usuarios.listar().some((x) => x.id !== u.id && (x.usuario === nombre || x.cedula === nombre));
     if (otro) return { ok: false, campo: 'usuario', error: 'Ese nombre de usuario ya está en uso.' };
   }
-  if (claveNueva !== undefined && claveNueva.length < MIN_CLAVE) return { ok: false, campo: 'claveNueva', error: `La contraseña debe tener mínimo ${MIN_CLAVE} caracteres.` };
+  const eNueva = claveNueva === undefined ? null : errorClave(claveNueva);
+  if (eNueva) return { ok: false, campo: 'claveNueva', error: eNueva };
   usuarios.actualizar(u.id, { usuario: nombre, claveHash: hashClave(nombre, claveNueva ?? claveActual) });
   return { ok: true, usuario: sinClave({ ...u, usuario: nombre }) };
 }
@@ -63,12 +65,12 @@ export function actualizarCuenta({ claveActual, usuario, claveNueva }) {
 export function restablecerClave(cedula, nuevaClave) {
   const u = buscar(cedula);
   if (!u) return { ok: false, campo: 'cedula', error: 'No hay ningún usuario con esa cédula.' };
-  if (nuevaClave.length < MIN_CLAVE) return { ok: false, campo: 'clave', error: `La contraseña debe tener mínimo ${MIN_CLAVE} caracteres.` };
+  const eClave = errorClave(nuevaClave);
+  if (eClave) return { ok: false, campo: 'clave', error: eClave };
   usuarios.actualizar(u.id, { claveHash: hashClave(u.usuario, nuevaClave) });
   return { ok: true };
 }
 
-export { MIN_CLAVE };
 
 // En modo demostración no hay token que recuperar: la sesión vive en sessionStorage (ver utils/store.js).
 export const restaurarSesion = () => null;

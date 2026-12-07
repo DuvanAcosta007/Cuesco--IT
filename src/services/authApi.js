@@ -2,7 +2,8 @@
 import { GET, PATCH, POST, token } from './api';
 import { cargarDatos, vaciarCache } from './dataApi';
 
-export const MIN_CLAVE = 6;
+import { errorClave } from '../utils/clave';
+
 
 export const errorConfirmacion = (clave, confirmar) =>
   clave === confirmar ? null : { confirmar: 'Las contraseñas no coinciden.' };
@@ -21,12 +22,16 @@ export async function iniciarSesion(identificador, clave) {
 
 // La cuenta queda pendiente: el superadministrador debe aprobarla antes de que se pueda iniciar sesión.
 export async function registrarUsuario({ nombre, cedula, cargo, clave }) {
+  const eClave = errorClave(clave);
+  if (eClave) return { ok: false, campo: 'clave', error: eClave };
   const r = await POST('/auth/registro', { nombre, cedula: cedula.trim(), cargo, clave }, { publica: true });
   return r.ok ? { ok: true, pendiente: true } : { ok: false, campo: r.campo, error: r.error };
 }
 
 // Mi cuenta: cambiar el usuario y/o la contraseña (siempre con la contraseña actual).
 export async function actualizarCuenta({ claveActual, usuario, claveNueva }) {
+  const eNueva = claveNueva === undefined ? null : errorClave(claveNueva);
+  if (eNueva) return { ok: false, campo: 'claveNueva', error: eNueva };
   const cuerpo = { claveActual };
   if (usuario !== undefined) cuerpo.usuario = usuario.trim();
   if (claveNueva !== undefined) cuerpo.claveNueva = claveNueva;
@@ -35,6 +40,8 @@ export async function actualizarCuenta({ claveActual, usuario, claveNueva }) {
 }
 
 export async function restablecerClave(cedula, nuevaClave, codigoIT) {
+  const eClave = errorClave(nuevaClave);
+  if (eClave) return { ok: false, campo: 'clave', error: eClave };
   const r = await POST('/auth/restablecer', { cedula: cedula.trim(), clave: nuevaClave, codigoIT }, { publica: true });
   return r.ok ? { ok: true } : { ok: false, campo: r.campo, error: r.error };
 }

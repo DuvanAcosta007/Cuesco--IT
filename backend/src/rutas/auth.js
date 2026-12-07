@@ -23,7 +23,7 @@ const exigirCodigoIT = (codigo) => {
 
 rutasAuth.post('/login', async (req, res) => {
   const { identificador, clave } = z.object({ identificador: texto('Escribe tu usuario o cédula.', 100), clave: z.string().min(1, 'Escribe tu contraseña.').max(100) }).parse(req.body);
-  const { rows } = await consulta('SELECT * FROM usuarios WHERE (lower(usuario) = lower($1) OR cedula = $1) AND activo', [identificador]);
+  const { rows } = await consulta('SELECT * FROM usuarios WHERE (usuario = $1 OR cedula = $1) AND activo', [identificador]);
   const u = rows[0];
   const correcta = await bcrypt.compare(clave, u?.clave_hash ?? HASH_RELLENO);
   if (!u || !correcta) {
@@ -45,7 +45,7 @@ rutasAuth.post('/login', async (req, res) => {
 // Solicitar cuenta: queda pendiente hasta que el superadministrador la apruebe.
 rutasAuth.post('/registro', async (req, res) => {
   const d = z.object({ nombre: texto('Escribe tu nombre completo.', 120), cedula: cedulaSchema, cargo: textoOpcional(120), clave: claveSchema }).parse(req.body);
-  const { rows: existe } = await consulta('SELECT 1 FROM usuarios WHERE cedula = $1 OR lower(usuario) = lower($1)', [d.cedula]);
+  const { rows: existe } = await consulta('SELECT 1 FROM usuarios WHERE cedula = $1 OR usuario = $1', [d.cedula]);
   if (existe.length) throw new ErrorApi(409, 'Ya existe un usuario con esa cédula.', { campo: 'cedula' });
   const hash = await bcrypt.hash(d.clave, 12);
   const { rows } = await consulta('INSERT INTO usuarios (nombre, usuario, cedula, cargo, clave_hash, estado) VALUES ($1, $2, $2, $3, $4, \'pendiente\') RETURNING *', [d.nombre, d.cedula, d.cargo, hash]);
@@ -77,9 +77,9 @@ rutasAuth.patch('/cuenta', requiereSesion, async (req, res) => {
     await registrar({ usuario: u, accion: 'cuenta_cambio_fallido', entidad: 'usuario', entidadId: u.id, ip: req.ip });
     throw new ErrorApi(403, 'La contraseña actual no es correcta.', { campo: 'claveActual' });
   }
-  if (d.usuario !== undefined && d.usuario.toLowerCase() !== u.usuario.toLowerCase()) {
+  if (d.usuario !== undefined && d.usuario !== u.usuario) {
     // El usuario no puede repetirse ni coincidir con la cédula de otra persona (con ambos se inicia sesión).
-    const { rows: choque } = await consulta('SELECT 1 FROM usuarios WHERE id <> $2 AND (lower(usuario) = lower($1) OR cedula = $1)', [d.usuario, u.id]);
+    const { rows: choque } = await consulta('SELECT 1 FROM usuarios WHERE id <> $2 AND (usuario = $1 OR cedula = $1)', [d.usuario, u.id]);
     if (choque.length) throw new ErrorApi(409, 'Ese nombre de usuario ya está en uso.', { campo: 'usuario' });
   }
   const nuevoUsuario = d.usuario ?? u.usuario;

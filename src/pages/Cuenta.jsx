@@ -4,7 +4,8 @@ import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
-import { actualizarCuenta, errorConfirmacion, MIN_CLAVE } from '../services/auth';
+import { actualizarCuenta, errorConfirmacion } from '../services/auth';
+import { AYUDA_CLAVE } from '../utils/clave';
 import { enfocarPrimerError } from '../utils/formularios';
 import { useFormulario } from '../hooks/useFormulario';
 import { useToast } from '../hooks/useToast';
@@ -77,7 +78,7 @@ export default function Cuenta({ user, onUsuario }) {
           <h2 className="text-lg font-bold text-ink mb-1">Nombre de usuario</h2>
           <p className="text-sm text-ink-soft mb-4">De 3 a 30 caracteres: letras, números, punto, guion o guion bajo, sin espacios.</p>
           <form onSubmit={cambiarUsuario} className="space-y-4" noValidate>
-            <Input label="Nuevo nombre de usuario" value={acceso.form.usuario} onChange={acceso.cambiar('usuario')} error={acceso.errores.usuario} autoComplete="username" required />
+            <Input label="Nuevo nombre de usuario" value={acceso.form.usuario} onChange={acceso.cambiar('usuario')} error={acceso.errores.usuario} autoComplete="username" ayuda="Distingue mayúsculas y minúsculas: «Duvan» y «duvan» son usuarios distintos." required />
             <Input label="Contraseña actual" type="password" value={acceso.form.claveActual} onChange={acceso.cambiar('claveActual')} error={acceso.errores.claveActual} autoComplete="current-password" required />
             <Button type="submit" disabled={enviando}>Guardar usuario</Button>
           </form>
@@ -85,10 +86,10 @@ export default function Cuenta({ user, onUsuario }) {
 
         <Card viva={false}>
           <h2 className="text-lg font-bold text-ink mb-1">Contraseña</h2>
-          <p className="text-sm text-ink-soft mb-4">Mínimo {MIN_CLAVE} caracteres. Elige una que no uses en otros sitios.</p>
+          <p className="text-sm text-ink-soft mb-4">{AYUDA_CLAVE} Elige una que no uses en otros sitios.</p>
           <form onSubmit={cambiarClave} className="space-y-4" noValidate>
             <Input label="Contraseña actual" type="password" value={clave.form.claveActual} onChange={clave.cambiar('claveActual')} error={clave.errores.claveActual} autoComplete="current-password" required />
-            <Input label="Nueva contraseña" type="password" value={clave.form.claveNueva} onChange={clave.cambiar('claveNueva')} error={clave.errores.claveNueva} autoComplete="new-password" placeholder={`Mínimo ${MIN_CLAVE} caracteres`} required />
+            <Input label="Nueva contraseña" type="password" value={clave.form.claveNueva} onChange={clave.cambiar('claveNueva')} error={clave.errores.claveNueva} autoComplete="new-password" required />
             <Input label="Confirmar nueva contraseña" type="password" value={clave.form.confirmar} onChange={clave.cambiar('confirmar')} error={clave.errores.confirmar} autoComplete="new-password" required />
             <Button type="submit" disabled={enviando}>Cambiar contraseña</Button>
           </form>

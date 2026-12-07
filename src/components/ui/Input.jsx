@@ -18,7 +18,7 @@ function listaDeOpciones(opciones, todos) {
   );
 }
 
-export default function Input({ label, error, as: Etiqueta = 'input', className = '', id, opciones, todos, children, ...props }) {
+export default function Input({ label, error, ayuda, as: Etiqueta = 'input', className = '', id, opciones, todos, children, ...props }) {
   const idAuto = useId();
   const idCampo = id ?? idAuto;
   const idError = `${idCampo}-error`;
@@ -36,7 +36,7 @@ export default function Input({ label, error, as: Etiqueta = 'input', className 
       <Etiqueta
         id={idCampo}
         aria-invalid={error ? 'true' : undefined}
-        aria-describedby={error ? idError : undefined}
+        aria-describedby={[error && idError, ayuda && `${idCampo}-ayuda`].filter(Boolean).join(' ') || undefined}
         className={`w-full bg-surface border rounded-lg px-3.5 py-2.5 text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 read-only:bg-page read-only:text-ink-soft read-only:cursor-not-allowed ${
           error ? 'border-danger-600 focus:ring-danger-600' : 'border-line focus:border-brand-600 focus:ring-brand-500'
         } ${esClave ? 'pr-12' : ''}`}
@@ -71,6 +71,7 @@ export default function Input({ label, error, as: Etiqueta = 'input', className 
         </button>
       )}
       </div>
+      {ayuda && <p id={`${idCampo}-ayuda`} className="mt-1 text-xs text-ink-soft">{ayuda}</p>}
       {error && (
         <p id={idError} role="alert" className="mt-1 text-xs text-danger-700">
           {error}

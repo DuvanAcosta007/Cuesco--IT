@@ -10,7 +10,13 @@ export const ESTADOS_ORDEN = ['Abierta', 'En proceso', 'Cerrada'];
 export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
 
 export const cedulaSchema = z.string({ error: 'Escribe la cédula.' }).trim().regex(/^\d{5,12}$/, 'La cédula debe tener entre 5 y 12 dígitos.');
-export const claveSchema = z.string({ error: 'Escribe la contraseña.' }).min(6, 'La contraseña debe tener mínimo 6 caracteres.').max(100, 'La contraseña es demasiado larga.');
+// Mínimo 6 caracteres, con al menos una letra, un número y un símbolo (@, *, #, etc.).
+export const MENSAJE_CLAVE = 'La contraseña debe incluir letras, números y un símbolo (por ejemplo @ o *).';
+export const esClaveSegura = (c) => c.length >= 6 && /\p{L}/u.test(c) && /\p{N}/u.test(c) && /[^\p{L}\p{N}\s]/u.test(c);
+export const claveSchema = z.string({ error: 'Escribe la contraseña.' })
+  .min(6, 'La contraseña debe tener mínimo 6 caracteres.')
+  .max(100, 'La contraseña es demasiado larga.')
+  .refine(esClaveSegura, MENSAJE_CLAVE);
 export const idSchema = z.coerce.number().int().positive();
 
 export const equipoSchema = z.object({

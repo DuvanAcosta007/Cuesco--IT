@@ -1,5 +1,5 @@
 import Input from './ui/Input';
-import { MIN_CLAVE } from '../services/auth';
+import { AYUDA_CLAVE } from '../utils/clave';
 
 // Contraseña + confirmación (Registro y Recuperar acceso).
 //   form, errores y cambiar vienen de useFormulario; el formulario debe tener los campos clave y confirmar.
@@ -13,7 +13,7 @@ export default function CamposClave({ form, errores, cambiar, etiqueta = 'Contra
         onChange={cambiar('clave')}
         error={errores.clave}
         autoComplete="new-password"
-        placeholder={`Mínimo ${MIN_CLAVE} caracteres`}
+        ayuda={AYUDA_CLAVE}
         required
       />
       <Input

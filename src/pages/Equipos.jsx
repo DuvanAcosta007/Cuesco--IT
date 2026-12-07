@@ -10,7 +10,7 @@ import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, serieDuplicada } from '../services/data';
-import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO } from '../utils/constants';
+import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
 import { codigoEquipo, coincide, exportarCSV, fmtFecha } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
@@ -144,7 +144,7 @@ function EquiposContenido({ user }) {
           placeholder="Código, serie, marca, responsable…"
           filtros={[
             { etiqueta: 'Estado', valor: filtroEstado, onCambiar: setFiltroEstado, opciones: ESTADOS_EQUIPO },
-            { etiqueta: 'Tipo', valor: filtroTipo, onCambiar: setFiltroTipo, opciones: TIPOS_EQUIPO },
+            { etiqueta: 'Tipo', valor: filtroTipo, onCambiar: setFiltroTipo, opciones: tiposConExistentes(lista.map((e) => e.tipo)) },
           ]}
         />
 
@@ -183,7 +183,7 @@ function EquiposContenido({ user }) {
         {form && (
           <form onSubmit={guardar} className="space-y-4" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input as="select" label="Tipo de equipo" value={form.tipo} onChange={cambiar('tipo')} opciones={TIPOS_EQUIPO} />
+              <Input as="select" label="Tipo de equipo" value={form.tipo} onChange={cambiar('tipo')} opciones={tiposConExistentes(lista.map((e) => e.tipo))} />
               <Input as="select" label="Área" value={form.area} onChange={cambiar('area')} opciones={AREAS} />
               <Input label="Marca" value={form.marca} onChange={cambiar('marca')} error={errores.marca} required />
               <Input label="Modelo" value={form.modelo} onChange={cambiar('modelo')} error={errores.modelo} required />

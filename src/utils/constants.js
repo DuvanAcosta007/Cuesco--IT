@@ -2,14 +2,20 @@ export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Da
 
 export const TIPOS_EQUIPO = [
   'Laptop',
-  'PC de escritorio',
+  'PC de mesa',
+  'CPU',
+  'Mouse',
+  'Teclado',
   'Impresora',
-  'Radio',
-  'Báscula / Terminal',
+  'Teléfono',
   'Tablet',
-  'Switch / Red',
+  'Base refrigerante',
+  'UPS',
   'Otro',
 ];
+
+// Lista de tipos para formularios y filtros: la oficial más los que ya existan en el inventario (datos antiguos).
+export const tiposConExistentes = (existentes = []) => [...TIPOS_EQUIPO, ...[...new Set(existentes)].filter((t) => t && !TIPOS_EQUIPO.includes(t)).sort()];
 
 export const AREAS = [
   'Administración',

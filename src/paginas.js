@@ -15,6 +15,7 @@ export const cargadores = {
   equipos: () => import('./pages/Equipos'),
   actas: () => import('./pages/Actas'),
   mantenimientos: () => import('./pages/Mantenimientos'),
+  usuarios: () => import('./pages/Usuarios'),
   firmar: () => import('./pages/FirmarActa'),
 };
 

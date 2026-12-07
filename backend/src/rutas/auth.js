@@ -30,27 +30,33 @@ rutasAuth.post('/login', async (req, res) => {
     await registrar({ usuario: { nombre: identificador }, accion: 'inicio_sesion_fallido', entidad: 'usuario', ip: req.ip });
     throw new ErrorApi(401, 'Usuario o contraseña incorrectos.');
   }
+  // La contraseña ya es correcta: ahora sí se puede decir en qué estado está la cuenta.
+  if (u.estado === 'pendiente') {
+    throw new ErrorApi(403, 'Tu cuenta está pendiente de aprobación. El superadministrador debe aprobarla antes de que puedas entrar.', { codigo: 'cuenta_pendiente' });
+  }
+  if (u.estado === 'rechazado') {
+    throw new ErrorApi(403, 'Tu solicitud de cuenta no fue aprobada. Habla con el superadministrador.', { codigo: 'cuenta_rechazada' });
+  }
   await consulta('UPDATE usuarios SET ultimo_acceso = now() WHERE id = $1', [u.id]);
   await registrar({ usuario: u, accion: 'inicio_sesion', entidad: 'usuario', entidadId: u.id, ip: req.ip });
   res.json({ token: firmarToken(u), usuario: modeloUsuario(u) });
 });
 
-// Crear cuenta: solo quien conoce el código del área de IT puede hacerlo.
+// Solicitar cuenta: queda pendiente hasta que el superadministrador la apruebe.
 rutasAuth.post('/registro', async (req, res) => {
-  const d = z.object({ nombre: texto('Escribe tu nombre completo.', 120), cedula: cedulaSchema, cargo: textoOpcional(120), clave: claveSchema, codigoIT: z.string().optional() }).parse(req.body);
-  exigirCodigoIT(d.codigoIT);
+  const d = z.object({ nombre: texto('Escribe tu nombre completo.', 120), cedula: cedulaSchema, cargo: textoOpcional(120), clave: claveSchema }).parse(req.body);
   const { rows: existe } = await consulta('SELECT 1 FROM usuarios WHERE cedula = $1 OR lower(usuario) = lower($1)', [d.cedula]);
   if (existe.length) throw new ErrorApi(409, 'Ya existe un usuario con esa cédula.', { campo: 'cedula' });
   const hash = await bcrypt.hash(d.clave, 12);
-  const { rows } = await consulta('INSERT INTO usuarios (nombre, usuario, cedula, cargo, clave_hash) VALUES ($1, $2, $2, $3, $4) RETURNING *', [d.nombre, d.cedula, d.cargo, hash]);
-  await registrar({ usuario: rows[0], accion: 'usuario_creado', entidad: 'usuario', entidadId: rows[0].id, ip: req.ip });
+  const { rows } = await consulta('INSERT INTO usuarios (nombre, usuario, cedula, cargo, clave_hash, estado) VALUES ($1, $2, $2, $3, $4, \'pendiente\') RETURNING *', [d.nombre, d.cedula, d.cargo, hash]);
+  await registrar({ usuario: rows[0], accion: 'cuenta_solicitada', entidad: 'usuario', entidadId: rows[0].id, ip: req.ip });
   res.status(201).json({ ok: true });
 });
 
 rutasAuth.post('/restablecer', async (req, res) => {
   const d = z.object({ cedula: cedulaSchema, clave: claveSchema, codigoIT: z.string().optional() }).parse(req.body);
   exigirCodigoIT(d.codigoIT);
-  const { rows } = await consulta('SELECT * FROM usuarios WHERE cedula = $1 AND activo', [d.cedula]);
+  const { rows } = await consulta('SELECT * FROM usuarios WHERE cedula = $1 AND activo AND estado = \'activo\'', [d.cedula]);
   if (!rows[0]) throw new ErrorApi(404, 'No hay ningún usuario con esa cédula.', { campo: 'cedula' });
   await consulta('UPDATE usuarios SET clave_hash = $1 WHERE id = $2', [await bcrypt.hash(d.clave, 12), rows[0].id]);
   await registrar({ usuario: rows[0], accion: 'clave_restablecida', entidad: 'usuario', entidadId: rows[0].id, ip: req.ip });

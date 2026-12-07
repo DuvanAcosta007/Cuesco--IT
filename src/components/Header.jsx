@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Logo from './Logo';
 import Button from './ui/Button';
 import { ROLES } from '../utils/constants';
-import { MODULOS } from '../utils/navegacion';
+import { modulosDe } from '../utils/navegacion';
 
 const ENLACES_PUBLICOS = [{ ruta: 'home', texto: 'Inicio' }];
 
@@ -11,7 +11,7 @@ const ENLACES_PUBLICOS = [{ ruta: 'home', texto: 'Inicio' }];
 // solo cambian los enlaces y el bloque de usuario según haya sesión o no.
 export default function Header({ currentRoute, user, onNavigate, onLogout, onAccesibilidad, accesibilidadAbierta }) {
   const [menuAbierto, setMenuAbierto] = useState(false);
-  const enlaces = user ? MODULOS : ENLACES_PUBLICOS;
+  const enlaces = user ? modulosDe(user) : ENLACES_PUBLICOS;
 
   const ir = (ruta) => {
     setMenuAbierto(false);

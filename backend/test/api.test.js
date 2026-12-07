@@ -25,7 +25,7 @@ describe('Seguridad y sesión', () => {
     const r = await api('POST', '/auth/login', { identificador: 'admin', clave: 'admin123' });
     assert.equal(r.estado, 200);
     assert.equal(r.cuerpo.usuario.nombre, 'Duvan Acosta');
-    assert.equal(r.cuerpo.usuario.rol, 'admin');
+    assert.equal(r.cuerpo.usuario.rol, 'superadmin');
     assert.ok(!JSON.stringify(r.cuerpo).includes('clave'));
   });
 
@@ -41,20 +41,48 @@ describe('Seguridad y sesión', () => {
     assert.equal(a.cuerpo.error, b.cuerpo.error);
   });
 
-  test('registro exige el código de acceso de IT', async () => {
+  test('una cuenta nueva queda pendiente y no entra hasta que el superadmin la apruebe', async () => {
     const datos = { nombre: 'Laura Pérez', cedula: '52111222', cargo: 'Soporte', clave: 'secreta1' };
-    const sin = await api('POST', '/auth/registro', datos);
-    assert.equal(sin.estado, 403);
-    assert.equal(sin.cuerpo.campo, 'codigoIT');
-    assert.equal((await api('POST', '/auth/registro', { ...datos, codigoIT: 'equivocado' })).estado, 403);
-    const ok = await api('POST', '/auth/registro', { ...datos, codigoIT: CODIGO_IT });
+    const ok = await api('POST', '/auth/registro', datos);
     assert.equal(ok.estado, 201);
-    // ya puede entrar con su cédula
+    // contraseña correcta pero cuenta pendiente: se dice por qué
+    const pendiente = await api('POST', '/auth/login', { identificador: '52111222', clave: 'secreta1' });
+    assert.equal(pendiente.estado, 403);
+    assert.equal(pendiente.cuerpo.codigo, 'cuenta_pendiente');
+    // con contraseña equivocada no se revela el estado
+    assert.equal((await api('POST', '/auth/login', { identificador: '52111222', clave: 'otra' })).estado, 401);
+    // el superadmin la ve y la aprueba
+    const lista = await api('GET', '/usuarios', undefined, token);
+    const nueva = lista.cuerpo.find((u) => u.cedula === '52111222');
+    assert.equal(nueva.estado, 'pendiente');
+    assert.equal((await api('PATCH', `/usuarios/${nueva.id}/estado`, { estado: 'activo' }, token)).estado, 200);
     assert.equal((await api('POST', '/auth/login', { identificador: '52111222', clave: 'secreta1' })).estado, 200);
+    // una solicitud ya resuelta no se vuelve a resolver
+    assert.equal((await api('PATCH', `/usuarios/${nueva.id}/estado`, { estado: 'rechazado' }, token)).estado, 409);
+  });
+
+  test('solo el superadmin aprueba o rechaza; el rechazado no entra', async () => {
+    await api('POST', '/auth/registro', { nombre: 'Rechazado Uno', cedula: '60000001', cargo: '', clave: 'secreta1' });
+    const lista = (await api('GET', '/usuarios', undefined, token)).cuerpo;
+    const r = lista.find((u) => u.cedula === '60000001');
+    // un usuario normal (admin) no puede resolver solicitudes
+    const normal = lista.find((u) => u.cedula === '52111222');
+    const tokenNormal = await login('52111222', 'secreta1');
+    assert.equal(normal.rol, 'admin');
+    assert.equal((await api('PATCH', `/usuarios/${r.id}/estado`, { estado: 'activo' }, tokenNormal)).estado, 403);
+    assert.equal((await api('PATCH', `/usuarios/${r.id}/activo`, { activo: false }, tokenNormal)).estado, 403);
+    // el superadmin lo rechaza
+    assert.equal((await api('PATCH', `/usuarios/${r.id}/estado`, { estado: 'rechazado' }, token)).estado, 200);
+    const intento = await api('POST', '/auth/login', { identificador: '60000001', clave: 'secreta1' });
+    assert.equal(intento.estado, 403);
+    assert.equal(intento.cuerpo.codigo, 'cuenta_rechazada');
+    // no se puede tocar la cuenta del superadmin
+    const sa = lista.find((u) => u.rol === 'superadmin');
+    assert.equal((await api('PATCH', `/usuarios/${sa.id}/estado`, { estado: 'rechazado' }, token)).estado, 409);
   });
 
   test('registro valida cédula, contraseña y duplicados', async () => {
-    const base = { nombre: 'X', cargo: '', codigoIT: CODIGO_IT };
+    const base = { nombre: 'X', cargo: '' };
     assert.equal((await api('POST', '/auth/registro', { ...base, cedula: '12ab', clave: 'secreta1' })).cuerpo.campo, 'cedula');
     assert.equal((await api('POST', '/auth/registro', { ...base, cedula: '70000001', clave: '123' })).cuerpo.campo, 'clave');
     const dup = await api('POST', '/auth/registro', { ...base, cedula: '52111222', clave: 'secreta1' });
@@ -288,6 +316,6 @@ describe('Bitácora', () => {
   test('registra quién hizo cada acción', async () => {
     const r = await api('GET', '/bitacora?limite=500', undefined, token);
     const acciones = new Set(r.cuerpo.map((b) => b.accion));
-    for (const a of ['inicio_sesion', 'inicio_sesion_fallido', 'equipo_creado', 'acta_creada', 'orden_creada', 'usuario_creado']) assert.ok(acciones.has(a), a);
+    for (const a of ['inicio_sesion', 'inicio_sesion_fallido', 'equipo_creado', 'acta_creada', 'orden_creada', 'cuenta_solicitada', 'cuenta_aprobada', 'cuenta_rechazada']) assert.ok(acciones.has(a), a);
   });
 });

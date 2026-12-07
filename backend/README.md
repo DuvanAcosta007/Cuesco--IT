@@ -47,7 +47,7 @@ Si cambias `VITE_API_URL`, vuelve a ejecutar `npm run dev` o `npm run build`.
 | `DATABASE_SSL` | `true` en Neon/Supabase y la mayoría de nubes. |
 | `JWT_SECRETO` | Firma las sesiones. En producción: texto aleatorio de 32+ caracteres. |
 | `ENLACES_SECRETO` | Cifra los enlaces de firma guardados. 32+ caracteres en producción. |
-| `CODIGO_ACCESO_IT` | Código que solo conoce IT: se pide para **crear una cuenta** o **restablecer una contraseña**. |
+| `CODIGO_ACCESO_IT` | Código que solo conoce IT: se pide para **restablecer una contraseña**. Las cuentas nuevas se crean *pendientes* y las aprueba el superadministrador. |
 | `CORS_ORIGEN` | Direcciones de la página que pueden llamar a la API (separadas por coma). |
 | `CONFIAR_EN_PROXY` | `true` detrás de Render/Railway/Nginx para leer bien la IP real. |
 | `ADMIN_CLAVE_INICIAL` | Contraseña del usuario `admin` que crea la semilla. |
@@ -128,3 +128,10 @@ Todos bajo `/api`. Los de IT exigen `Authorization: Bearer <token>`.
 - WhatsApp y correo **abren el mensaje ya escrito**; falta pulsar enviar. El envío automático requiere un proveedor (WhatsApp Business API / SMTP).
 - Una mejora de seguridad opcional: código de un solo uso enviado al celular del colaborador, además de la cédula.
 - Copias de seguridad: las ofrecen Neon/Supabase; conviene activarlas y probar una restauración.
+
+## Aprobación de cuentas nuevas
+
+- Quien se registra queda **pendiente** y no puede iniciar sesión hasta que el **superadministrador** lo apruebe (menú **Solicitudes**).
+- El superadministrador es el primer usuario (`admin` en la semilla). Todos los demás usuarios tienen el mismo acceso al sistema; solo él aprueba o rechaza cuentas y puede dar de baja.
+- Una base que ya existía: `npm run db:preparar` aplica la migración `002_aprobacion_usuarios.sql` (las cuentas actuales quedan activas y la primera pasa a superadmin).
+- Cada aprobación o rechazo queda en la bitácora (`cuenta_aprobada`, `cuenta_rechazada`).

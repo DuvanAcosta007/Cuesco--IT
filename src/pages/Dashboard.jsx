@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Page from '../components/ui/Page';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -15,6 +15,7 @@ import { ESTADOS_EQUIPO, TONO_TIPO_ACTA } from '../utils/constants';
 import { estadoDe } from '../utils/helpers';
 import { itemActa, itemOrden, masRecientePrimero } from '../utils/actividad';
 import { sesion } from '../utils/store';
+import { esAdministrador, esSuperadmin, listarUsuarios } from '../services/usuarios';
 import { useVisible } from '../hooks/useVisible';
 
 // Barra de estado del inventario: se llena cuando llega a la pantalla
@@ -44,6 +45,12 @@ const ACCESOS = [
 
 function DashboardContenido({ user, onNavigate }) {
   const [confirmarReset, setConfirmarReset] = useState(false);
+  const [solicitudes, setSolicitudes] = useState(null); // cuentas por aprobar (solo se pregunta al superadministrador)
+  const veSolicitudes = MODO_API && esSuperadmin(user);
+  useEffect(() => {
+    if (!veSolicitudes) return;
+    listarUsuarios().then((r) => r.ok && setSolicitudes(r.datos.filter((u) => u.estado === 'pendiente').length));
+  }, [veSolicitudes]);
 
   const listaEquipos = equipos.listar();
   const listaActas = actas.listar();
@@ -92,6 +99,9 @@ function DashboardContenido({ user, onNavigate }) {
             { etiqueta: 'En mantenimiento', valor: porEstado[2].total, detalle: 'Fuera de servicio por ahora', acento: 'ambar', onClick: ir('mantenimientos') },
             { etiqueta: 'Actas por firmar', valor: actasPendientes, detalle: `${listaActas.length} actas en total`, acento: actasPendientes ? 'ambar' : 'verde', onClick: ir('actas', 'pendiente') },
             { etiqueta: 'Firmas por verificar', valor: porVerificar, detalle: porVerificar ? 'Esperan tu revisión' : 'Todo al día', acento: porVerificar ? 'azul' : 'verde', onClick: ir('actas', 'por_verificar') },
+            ...(veSolicitudes && solicitudes !== null
+              ? [{ etiqueta: 'Solicitudes de acceso', valor: solicitudes, detalle: solicitudes ? 'Cuentas por aprobar' : 'Sin pendientes', acento: solicitudes ? 'ambar' : 'verde', onClick: ir('usuarios') }]
+              : []),
             { etiqueta: 'Órdenes abiertas', valor: ordenesAbiertas, detalle: `${listaOrdenes.length} órdenes en total`, acento: ordenesAbiertas ? 'rojo' : 'verde', onClick: ir('mantenimientos') },
           ]}
         />
@@ -141,7 +151,7 @@ function DashboardContenido({ user, onNavigate }) {
           )}
         </Card>
 
-        {user.rol === 'admin' && !MODO_API && (
+        {esAdministrador(user) && !MODO_API && (
           <div className="text-center">
             <Button variante="fantasma" tamano="sm" onClick={() => setConfirmarReset(true)}>
               Restablecer datos de demostración

@@ -11,7 +11,8 @@ export const errorConfirmacion = (clave, confirmar) =>
   clave === confirmar ? null : { confirmar: 'Las contraseñas no coinciden.' };
 
 // Todos los usuarios son del área de IT y administran el sistema: no hay otros roles.
-const sinClave = ({ id, nombre, usuario, cargo }) => ({ id, nombre, usuario, cargo, rol: 'admin' });
+// En la demostración, «admin» hace de superadministrador (ve la pantalla de solicitudes, que aquí no tiene pendientes).
+const sinClave = ({ id, nombre, usuario, cargo }) => ({ id, nombre, usuario, cargo, rol: usuario === 'admin' ? 'superadmin' : 'admin' });
 
 const buscar = (identificador) => {
   const q = identificador.trim().toLowerCase();

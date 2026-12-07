@@ -19,9 +19,10 @@ export async function iniciarSesion(identificador, clave) {
   return { ok: true, usuario: r.datos.usuario };
 }
 
-export async function registrarUsuario({ nombre, cedula, cargo, clave, codigoIT }) {
-  const r = await POST('/auth/registro', { nombre, cedula: cedula.trim(), cargo, clave, codigoIT }, { publica: true });
-  return r.ok ? { ok: true } : { ok: false, campo: r.campo, error: r.error };
+// La cuenta queda pendiente: el superadministrador debe aprobarla antes de que se pueda iniciar sesión.
+export async function registrarUsuario({ nombre, cedula, cargo, clave }) {
+  const r = await POST('/auth/registro', { nombre, cedula: cedula.trim(), cargo, clave }, { publica: true });
+  return r.ok ? { ok: true, pendiente: true } : { ok: false, campo: r.campo, error: r.error };
 }
 
 export async function restablecerClave(cedula, nuevaClave, codigoIT) {

@@ -2,7 +2,7 @@
 
 const iso = (f) => (f ? new Date(f).toISOString() : null);
 
-export const modeloUsuario = (u) => ({ id: u.id, nombre: u.nombre, usuario: u.usuario, cargo: u.cargo, cedula: u.cedula, rol: 'admin', ultimoAcceso: iso(u.ultimo_acceso) });
+export const modeloUsuario = (u) => ({ id: u.id, nombre: u.nombre, usuario: u.usuario, cargo: u.cargo, cedula: u.cedula, rol: u.rol, estado: u.estado, creadoEn: iso(u.creado_en), ultimoAcceso: iso(u.ultimo_acceso) });
 
 export const modeloEquipo = (e) => ({
   id: e.id, tipo: e.tipo, marca: e.marca, modelo: e.modelo, serie: e.serie, area: e.area, responsable: e.responsable,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { esAdministrador } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
@@ -26,7 +27,7 @@ const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula:
 
 function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
-  const esAdmin = user.rol === 'admin';
+  const esAdmin = esAdministrador(user);
 
   const [lista, setLista] = useState(() => actas.listar());
   const [busqueda, setBusqueda] = useState('');

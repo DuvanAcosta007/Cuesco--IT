@@ -44,4 +44,4 @@ export const TONO_TIPO_ACTA = {
 export const TONO_TIPO_ORDEN = { Preventivo: 'verde', Correctivo: 'rojo' };
 export const TONO_ESTADO_ORDEN = { Abierta: 'ambar', 'En proceso': 'azul', Cerrada: 'verde' };
 
-export const ROLES = { admin: 'Administrador', tecnico: 'Técnico' };
+export const ROLES = { superadmin: 'Superadministrador', admin: 'Administrador', tecnico: 'Técnico' };

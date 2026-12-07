@@ -25,6 +25,7 @@ const Dashboard = lazy(cargadores.dashboard);
 const Equipos = lazy(cargadores.equipos);
 const Actas = lazy(cargadores.actas);
 const Mantenimientos = lazy(cargadores.mantenimientos);
+const Usuarios = lazy(cargadores.usuarios);
 const FirmarActa = lazy(cargadores.firmar);
 
 // publica: visible sin sesión · invitado: solo para quien aún no inició sesión
@@ -37,6 +38,7 @@ const RUTAS = {
   equipos: { Pagina: Equipos, titulo: 'Equipos' },
   actas: { Pagina: Actas, titulo: 'Actas' },
   mantenimientos: { Pagina: Mantenimientos, titulo: 'Mantenimientos' },
+  usuarios: { Pagina: Usuarios, titulo: 'Solicitudes de acceso', soloSuperadmin: true },
   'no-encontrada': { Pagina: NoEncontrada, titulo: 'Página no encontrada', publica: true },
   // Enlace que recibe el colaborador (#/firmar/<token>): pública y sin menú, solo ve su acta
   firmar: { Pagina: FirmarActa, titulo: 'Firma de acta', publica: true, aislada: true },
@@ -47,6 +49,7 @@ function resolverRuta(ruta, user) {
   if (!Object.hasOwn(RUTAS, ruta)) return 'no-encontrada';
   if (!user && !RUTAS[ruta].publica) return 'login';
   if (user && RUTAS[ruta].invitado) return 'dashboard';
+  if (RUTAS[ruta].soloSuperadmin && user?.rol !== 'superadmin') return 'dashboard';
   return ruta;
 }
 

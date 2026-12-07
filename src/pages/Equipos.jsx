@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { esAdministrador } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
@@ -24,7 +25,7 @@ const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', ar
 
 function EquiposContenido({ user }) {
   const { notificar } = useToast();
-  const esAdmin = user.rol === 'admin';
+  const esAdmin = esAdministrador(user);
 
   const [lista, setLista] = useState(() => equipos.listar());
   const [busqueda, setBusqueda] = useState('');

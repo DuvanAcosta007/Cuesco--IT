@@ -5,3 +5,6 @@ export const MODULOS = [
   { ruta: 'actas', texto: 'Actas' },
   { ruta: 'mantenimientos', texto: 'Mantenimientos' },
 ];
+
+// Solo el superadministrador ve «Solicitudes» (aprobar cuentas nuevas).
+export const modulosDe = (usuario) => (usuario?.rol === 'superadmin' ? [...MODULOS, { ruta: 'usuarios', texto: 'Solicitudes' }] : MODULOS);

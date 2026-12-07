@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { esAdministrador } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
@@ -48,7 +49,7 @@ function BarraAvance({ porcentaje }) {
 
 function MantenimientosContenido({ user }) {
   const { notificar } = useToast();
-  const esAdmin = user.rol === 'admin';
+  const esAdmin = esAdministrador(user);
 
   const [lista, setLista] = useState(() => ordenes.listar());
   const [busqueda, setBusqueda] = useState('');

@@ -29,5 +29,7 @@ export function precargarTodo() {
   const modulos = Object.values(cargadores).map((cargar) => cargar().catch(() => {}));
   const imagenes = [palma, racimo, fondoHome, logoEstero].map(imagen);
   const fuentes = document.fonts?.ready?.catch(() => {}) ?? Promise.resolve();
-  return Promise.all([...modulos, ...imagenes, fuentes]);
+  // Tope de 8 s: con internet lento la pantalla de carga no se queda esperando para siempre.
+  const tope = new Promise((listo) => setTimeout(listo, 8000));
+  return Promise.race([Promise.all([...modulos, ...imagenes, fuentes]), tope]);
 }

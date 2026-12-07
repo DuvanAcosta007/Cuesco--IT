@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 // Campo de formulario reutilizable: input, select o textarea con etiqueta y mensaje de error.
 //   <Input label="Nombre" value={v} onChange={...} error="Obligatorio" />
@@ -22,6 +22,8 @@ export default function Input({ label, error, as: Etiqueta = 'input', className 
   const idAuto = useId();
   const idCampo = id ?? idAuto;
   const idError = `${idCampo}-error`;
+  const esClave = props.type === 'password';
+  const [ver, setVer] = useState(false);
 
   return (
     <div className={className}>
@@ -30,19 +32,47 @@ export default function Input({ label, error, as: Etiqueta = 'input', className 
           {label}
         </label>
       )}
+      <div className={esClave ? 'relative' : undefined}>
       <Etiqueta
         id={idCampo}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={error ? idError : undefined}
         className={`w-full bg-surface border rounded-lg px-3.5 py-2.5 text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 read-only:bg-page read-only:text-ink-soft read-only:cursor-not-allowed ${
           error ? 'border-danger-600 focus:ring-danger-600' : 'border-line focus:border-brand-600 focus:ring-brand-500'
-        }`}
+        } ${esClave ? 'pr-12' : ''}`}
         {...props}
+        type={esClave && ver ? 'text' : props.type}
       >
         {opciones ? listaDeOpciones(opciones, todos) : children}
       </Etiqueta>
+      {esClave && (
+        <button
+          type="button"
+          onClick={() => setVer((v) => !v)}
+          aria-pressed={ver}
+          aria-label={ver ? 'Ocultar clave' : 'Mostrar clave'}
+          title={ver ? 'Ocultar clave' : 'Mostrar clave'}
+          className="absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10 inline-flex items-center justify-center rounded-lg text-ink-soft hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        >
+          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {ver ? (
+              <>
+                <path d="M3 3l18 18" />
+                <path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.6 3.3M6.4 7.5C4.4 8.9 3 10.8 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.8-.4 4-1" />
+                <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+              </>
+            ) : (
+              <>
+                <path d="M2.5 12C3.5 10 7 6 12 6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6S3.5 14 2.5 12z" />
+                <circle cx="12" cy="12" r="3" />
+              </>
+            )}
+          </svg>
+        </button>
+      )}
+      </div>
       {error && (
-        <p id={idError} className="mt-1 text-xs text-danger-700">
+        <p id={idError} role="alert" className="mt-1 text-xs text-danger-700">
           {error}
         </p>
       )}

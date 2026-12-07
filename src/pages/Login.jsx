@@ -5,11 +5,13 @@ import Button from '../components/ui/Button';
 import EscenaPalma from '../components/EscenaPalma';
 import { DURACION_CAIDA, reducirMovimiento } from '../hooks/useRacimo';
 import { iniciarSesion } from '../services/auth';
+import { enfocarPrimerError } from '../utils/formularios';
 
 export default function Login({ onNavigate, onLogin }) {
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
   const [error, setError] = useState('');
+  const [errorUsuario, setErrorUsuario] = useState('');
   // colgado → cayendo → revelado (con movimiento reducido se muestra el formulario directo)
   const [estado, setEstado] = useState(() => (reducirMovimiento() ? 'revelado' : 'colgado'));
   const temporizador = useRef(null);
@@ -37,6 +39,8 @@ export default function Login({ onNavigate, onLogin }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (enviando) return;
+    if (!usuario.trim()) { setErrorUsuario('Escribe tu usuario o cédula.'); enfocarPrimerError(); return; }
+    if (!clave) { setError('Escribe tu contraseña.'); enfocarPrimerError(); return; }
     setEnviando(true);
     const res = await iniciarSesion(usuario, clave);
     setEnviando(false);
@@ -71,6 +75,12 @@ export default function Login({ onNavigate, onLogin }) {
             <span aria-hidden="true" className="hidden md:inline">&larr;</span>
             Toca la palma para ingresar
           </p>
+          {/* Alternativa visible a tocar la palma: más clara para quien no lo descubre */}
+          <div className="mt-4">
+            <Button type="button" variante="acento" tamano="lg" onClick={tocarPalma}>
+              Ingresar
+            </Button>
+          </div>
         </div>
 
         <div
@@ -82,12 +92,13 @@ export default function Login({ onNavigate, onLogin }) {
         >
           <AuthCard
             compacto
+            nivel={2}
             titulo="Iniciar sesión"
             subtitulo="Control operativo e inventario técnico"
             pie={
               <p className="text-xs text-ink-soft">
                 ¿No tienes cuenta de acceso?{' '}
-                <button type="button" onClick={() => onNavigate('registro')} className="text-brand-700 font-semibold hover:underline ml-1">
+                <button type="button" onClick={() => onNavigate('registro')} className="text-brand-700 font-semibold hover:underline ml-1 py-2 px-1 pointer-coarse:min-h-11">
                   Crear nuevo usuario
                 </button>
               </p>
@@ -97,8 +108,9 @@ export default function Login({ onNavigate, onLogin }) {
               <Input
                 label="Usuario o cédula"
                 value={usuario}
-                onChange={(e) => { setUsuario(e.target.value); setError(''); }}
+                onChange={(e) => { setUsuario(e.target.value); setError(''); setErrorUsuario(''); }}
                 autoComplete="username"
+                error={errorUsuario}
                 required
               />
 
@@ -113,13 +125,13 @@ export default function Login({ onNavigate, onLogin }) {
                   required
                 />
                 <div className="mt-2 text-right">
-                  <button type="button" onClick={() => onNavigate('reset-password')} className="text-xs text-brand-700 font-medium hover:underline">
+                  <button type="button" onClick={() => onNavigate('reset-password')} className="text-xs text-brand-700 font-medium hover:underline py-2 px-1 pointer-coarse:min-h-11">
                     ¿Olvidaste tu contraseña?
                   </button>
                 </div>
               </div>
 
-              <Button type="submit" className="w-full" disabled={!usuario.trim() || !clave}>
+              <Button type="submit" className="w-full" disabled={enviando}>
                 Iniciar sesión
               </Button>
             </form>

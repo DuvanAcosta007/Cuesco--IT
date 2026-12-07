@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
+import NoEncontrada from './pages/NoEncontrada';
 import ToastProvider from './components/ui/ToastProvider';
 import { cargadores } from './paginas';
 import { useRoute } from './hooks/useRoute';
@@ -36,13 +37,14 @@ const RUTAS = {
   equipos: { Pagina: Equipos, titulo: 'Equipos' },
   actas: { Pagina: Actas, titulo: 'Actas' },
   mantenimientos: { Pagina: Mantenimientos, titulo: 'Mantenimientos' },
+  'no-encontrada': { Pagina: NoEncontrada, titulo: 'Página no encontrada', publica: true },
   // Enlace que recibe el colaborador (#/firmar/<token>): pública y sin menú, solo ve su acta
   firmar: { Pagina: FirmarActa, titulo: 'Firma de acta', publica: true, aislada: true },
 };
 
 // Decide a qué sección se puede entrar según haya o no sesión.
 function resolverRuta(ruta, user) {
-  if (!Object.hasOwn(RUTAS, ruta)) return user ? 'dashboard' : 'home';
+  if (!Object.hasOwn(RUTAS, ruta)) return 'no-encontrada';
   if (!user && !RUTAS[ruta].publica) return 'login';
   if (user && RUTAS[ruta].invitado) return 'dashboard';
   return ruta;
@@ -73,7 +75,7 @@ export default function App() {
   const { Pagina, titulo, aislada } = RUTAS[destino];
 
   useEffect(() => {
-    if (destino !== ruta) navegar(destino, { reemplazar: true });
+    if (destino !== ruta && destino !== 'no-encontrada') navegar(destino, { reemplazar: true });
   }, [destino, ruta, navegar]);
 
   useEffect(() => {

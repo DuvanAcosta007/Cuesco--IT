@@ -1,7 +1,13 @@
+import { Children, cloneElement } from 'react';
 import Card from './Card';
 
-export const Celda = ({ className = '', children }) => <td className={`px-4 py-3 ${className}`}>{children}</td>;
+export const Celda = ({ className = '', etiqueta, children }) => (
+  <td data-label={etiqueta} className={`px-4 py-3 ${className}`}>
+    {children}
+  </td>
+);
 
+// En pantallas angostas cada fila se apila como una tarjeta (sin scroll horizontal): ver .tabla-apilada en index.css.
 // Tabla de los listados: encabezados accesibles, filas con hover, mensaje de vacío y conteo.
 //   columnas: ['Código', 'Equipo', { texto: 'Acciones', derecha: true }]
 //   renderFila(item) devuelve las <Celda> de cada fila.
@@ -9,7 +15,7 @@ export default function TablaDatos({ titulo, columnas, datos, total, unidad, vac
   return (
     <Card viva={false} className="p-0 overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left">
+        <table className="tabla-apilada w-full text-sm text-left">
           <caption className="sr-only">{titulo}</caption>
           <thead className="bg-page text-xs uppercase tracking-wider text-ink-soft">
             <tr>
@@ -26,7 +32,11 @@ export default function TablaDatos({ titulo, columnas, datos, total, unidad, vac
           <tbody className="divide-y divide-line">
             {datos.map((item) => (
               <tr key={item.id} className="hover:bg-page">
-                {renderFila(item)}
+                {Children.toArray(renderFila(item)).map((celda, i) => {
+                  const c = columnas[i];
+                  const etiqueta = typeof c === 'string' ? c : c?.texto;
+                  return celda?.props && celda.props.etiqueta === undefined ? cloneElement(celda, { etiqueta }) : celda;
+                })}
               </tr>
             ))}
           </tbody>

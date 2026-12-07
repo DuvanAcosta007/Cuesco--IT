@@ -92,6 +92,8 @@ export function registrarActa(datos, usuario) {
     cedula: datos.cedula.trim(),
     area: datos.area,
     cargo: datos.cargo.trim(),
+    celular: (datos.celular ?? '').trim(),
+    correo: (datos.correo ?? '').trim(),
     equipoId: equipo.id,
     dispositivo: equipo.tipo,
     modelo: `${equipo.marca} ${equipo.modelo}`.trim(),

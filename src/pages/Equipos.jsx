@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import PageHeader from '../components/ui/PageHeader';
@@ -63,6 +64,7 @@ function EquiposContenido({ user }) {
     else if (serieDuplicada(form.serie, editandoId)) nuevos.serie = 'Ya existe un equipo con esa serie.';
     if (Object.keys(nuevos).length) {
       setErrores(nuevos);
+      enfocarPrimerError();
       return;
     }
 
@@ -167,7 +169,7 @@ function EquiposContenido({ user }) {
                 <div className="flex justify-end gap-2">
                   <Button variante="secundario" tamano="sm" onClick={() => setHojaDeVida(e)}>Hoja de vida</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => abrirEditar(e)}>Editar</Button>
-                  {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(e)}>Eliminar</Button>}
+                  {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(e)}>Eliminar</Button>}
                 </div>
               </Celda>
             </>

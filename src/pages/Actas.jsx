@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
 import Input from '../components/ui/Input';
@@ -21,7 +22,7 @@ import PieFormulario from '../components/ui/PieFormulario';
 import SelectorEquipo from '../components/SelectorEquipo';
 import { useFormulario } from '../hooks/useFormulario';
 
-const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: AREAS[0], cargo: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
 
 function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
@@ -30,7 +31,16 @@ function ActasContenido({ user, onNavigate }) {
   const [lista, setLista] = useState(() => actas.listar());
   const [busqueda, setBusqueda] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
-  const [filtroFirma, setFiltroFirma] = useState('');
+  const [filtroFirma, setFiltroFirma] = useState(() => {
+    // Viene del Dashboard (tarjeta «Actas por firmar»): se usa una sola vez.
+    try {
+      const f = sessionStorage.getItem('filtro-firma-actas') || '';
+      sessionStorage.removeItem('filtro-firma-actas');
+      return f;
+    } catch {
+      return '';
+    }
+  });
 
   const { form, setForm, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [porEliminar, setPorEliminar] = useState(null);
@@ -76,9 +86,13 @@ function ActasContenido({ user, onNavigate }) {
     if (!form.equipoId) nuevos.equipoId = 'Selecciona un equipo.';
     if (form.colaborador.trim().length < 3) nuevos.colaborador = 'Escribe el nombre completo.';
     if (!/^\d{5,12}$/.test(form.cedula.trim())) nuevos.cedula = 'La cédula debe tener entre 5 y 12 dígitos.';
+    if (!form.area) nuevos.area = 'Selecciona el área o dependencia.';
     if (!form.cargo.trim()) nuevos.cargo = 'Indica el cargo.';
+    if (form.celular.trim() && !/^\d{10}$/.test(form.celular.replace(/\D/g, ''))) nuevos.celular = 'El celular debe tener 10 dígitos.';
+    if (form.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.correo.trim())) nuevos.correo = 'El correo no es válido.';
     if (Object.keys(nuevos).length) {
       setErrores(nuevos);
+      enfocarPrimerError();
       return;
     }
 
@@ -194,7 +208,7 @@ function ActasContenido({ user, onNavigate }) {
                   {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => revisar(a)}>Revisar firma</Button>}
                   {estadoFirma(a) === 'verificada' && (a.firma || a.tieneFirma) && <Button variante="secundario" tamano="sm" onClick={() => revisar(a)}>Ver firma</Button>}
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
-                  {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
+                  {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
                 </div>
               </Celda>
             </>
@@ -234,8 +248,10 @@ function ActasContenido({ user, onNavigate }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input label="Nombre completo" value={form.colaborador} onChange={cambiar('colaborador')} error={errores.colaborador} required />
                 <Input label="Número de cédula" value={form.cedula} onChange={cambiar('cedula')} error={errores.cedula} inputMode="numeric" required />
-                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')} opciones={AREAS} />
+                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')} error={errores.area} todos="Selecciona el área…" opciones={AREAS} required />
                 <Input label="Cargo" value={form.cargo} onChange={cambiar('cargo')} error={errores.cargo} required />
+                <Input label="Celular (opcional)" value={form.celular} onChange={cambiar('celular')} error={errores.celular} inputMode="tel" autoComplete="off" />
+                <Input label="Correo (opcional)" type="email" value={form.correo} onChange={cambiar('correo')} error={errores.correo} autoComplete="off" />
               </div>
             </section>
 

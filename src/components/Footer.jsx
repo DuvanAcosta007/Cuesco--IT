@@ -20,7 +20,7 @@ export default function Footer({ user, onNavigate }) {
             <ul className="space-y-2 text-sm">
               {MODULOS.map((m) => (
                 <li key={m.ruta}>
-                  <button type="button" onClick={() => onNavigate(m.ruta)} className="text-brand-100 hover:text-white hover:underline">
+                  <button type="button" onClick={() => onNavigate(m.ruta)} className="text-brand-100 hover:text-white hover:underline py-1 pointer-coarse:py-2.5">
                     {m.texto}
                   </button>
                 </li>

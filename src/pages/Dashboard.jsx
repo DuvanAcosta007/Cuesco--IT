@@ -37,9 +37,9 @@ const COLOR_ESTADO = {
 };
 
 const ACCESOS = [
-  { ruta: 'equipos', icono: '🖥️', titulo: 'Equipos', texto: 'Inventario y hoja de vida de cada dispositivo de la planta.', color: 'text-info-700' },
-  { ruta: 'actas', icono: '📄', titulo: 'Gestión de actas', texto: 'Entrega, devolución o préstamo temporal de equipos.', color: 'text-brand-700' },
-  { ruta: 'mantenimientos', icono: '🔧', titulo: 'Mantenimientos', texto: 'Órdenes de servicio preventivo y correctivo.', color: 'text-accent-700' },
+  { ruta: 'equipos', icono: <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>, titulo: 'Equipos', texto: 'Inventario y hoja de vida de cada dispositivo de la planta.', color: 'text-info-700' },
+  { ruta: 'actas', icono: <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></svg>, titulo: 'Gestión de actas', texto: 'Entrega, devolución o préstamo temporal de equipos.', color: 'text-brand-700' },
+  { ruta: 'mantenimientos', icono: <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z" /></svg>, titulo: 'Mantenimientos', texto: 'Órdenes de servicio preventivo y correctivo.', color: 'text-accent-700' },
 ];
 
 function DashboardContenido({ user, onNavigate }) {
@@ -54,6 +54,12 @@ function DashboardContenido({ user, onNavigate }) {
     total: listaEquipos.filter((e) => e.estado === estado).length,
   }));
   const actasPendientes = listaActas.filter((a) => estadoFirma(a) !== 'verificada').length;
+  const porVerificar = listaActas.filter((a) => estadoFirma(a) === 'por_verificar').length;
+  // Cada tarjeta lleva a su sección; las de actas llegan con el filtro ya puesto.
+  const ir = (ruta, filtroFirma) => () => {
+    try { if (filtroFirma) sessionStorage.setItem('filtro-firma-actas', filtroFirma); } catch { /* sin almacenamiento: se abre sin filtro */ }
+    onNavigate(ruta);
+  };
   const ordenesAbiertas = listaOrdenes.filter((o) => estadoDe(o) !== 'Cerrada').length;
 
   const actividad = [
@@ -82,10 +88,11 @@ function DashboardContenido({ user, onNavigate }) {
 
         <Indicadores
           items={[
-            { etiqueta: 'Equipos registrados', valor: listaEquipos.length, detalle: `${porEstado[0].total} disponibles`, acento: 'verde' },
-            { etiqueta: 'En mantenimiento', valor: porEstado[2].total, detalle: 'Fuera de servicio por ahora', acento: 'ambar' },
-            { etiqueta: 'Actas por firmar', valor: actasPendientes, detalle: `${listaActas.length} actas en total`, acento: actasPendientes ? 'ambar' : 'verde' },
-            { etiqueta: 'Órdenes abiertas', valor: ordenesAbiertas, detalle: `${listaOrdenes.length} órdenes en total`, acento: ordenesAbiertas ? 'rojo' : 'verde' },
+            { etiqueta: 'Equipos registrados', valor: listaEquipos.length, detalle: `${porEstado[0].total} disponibles`, acento: 'verde', onClick: ir('equipos') },
+            { etiqueta: 'En mantenimiento', valor: porEstado[2].total, detalle: 'Fuera de servicio por ahora', acento: 'ambar', onClick: ir('mantenimientos') },
+            { etiqueta: 'Actas por firmar', valor: actasPendientes, detalle: `${listaActas.length} actas en total`, acento: actasPendientes ? 'ambar' : 'verde', onClick: ir('actas', 'pendiente') },
+            { etiqueta: 'Firmas por verificar', valor: porVerificar, detalle: porVerificar ? 'Esperan tu revisión' : 'Todo al día', acento: porVerificar ? 'azul' : 'verde', onClick: ir('actas', 'por_verificar') },
+            { etiqueta: 'Órdenes abiertas', valor: ordenesAbiertas, detalle: `${listaOrdenes.length} órdenes en total`, acento: ordenesAbiertas ? 'rojo' : 'verde', onClick: ir('mantenimientos') },
           ]}
         />
 
@@ -113,7 +120,7 @@ function DashboardContenido({ user, onNavigate }) {
               className="tarjeta-viva group text-left h-full w-full bg-surface border border-line rounded-2xl p-6 flex flex-col justify-between focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             >
               <div>
-                <div className="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform" aria-hidden="true">
+                <div className="w-12 h-12 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-700 mb-4 group-hover:scale-110 transition-transform" aria-hidden="true">
                   {a.icono}
                 </div>
                 <h2 className="text-xl font-bold text-ink">{a.titulo}</h2>

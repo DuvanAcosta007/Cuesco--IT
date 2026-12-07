@@ -15,7 +15,8 @@ const Dato = ({ k, v }) => (
   </div>
 );
 
-const Aviso = ({ tono = 'ambar', titulo, children }) => {
+const Aviso = ({ tono = 'ambar', titulo, principal = false, children }) => {
+  const Titulo = principal ? 'h1' : 'p';
   const clases = {
     ambar: 'bg-accent-50 border-accent-200 text-accent-700',
     azul: 'bg-info-50 border-info-200 text-info-700',
@@ -24,7 +25,7 @@ const Aviso = ({ tono = 'ambar', titulo, children }) => {
   }[tono];
   return (
     <div role="status" className={`rounded-xl border p-4 ${clases}`}>
-      <p className="font-bold">{titulo}</p>
+      <Titulo className="font-bold">{titulo}</Titulo>
       <div className="text-sm mt-1 space-y-1">{children}</div>
     </div>
   );
@@ -57,7 +58,7 @@ export default function FirmarActa({ parametro: token }) {
   const abrir = async (e) => {
     e.preventDefault();
     setErrorCedula('');
-    if (!/^\d{5,12}$/.test(cedula.replace(/\D/g, ''))) return setErrorCedula('Escribe tu número de cédula (solo números).');
+    if (!/^\d{5,12}$/.test(cedula.replace(/\D/g, ''))) return setErrorCedula('La cédula debe tener entre 5 y 12 dígitos (solo números).');
     setEnviando(true);
     const res = await abrirConCedula(token, cedula);
     setEnviando(false);
@@ -82,7 +83,12 @@ export default function FirmarActa({ parametro: token }) {
   const enviar = async (e) => {
     e.preventDefault();
     setError('');
-    if (modo === 'dibujar' && !lienzo.current?.tieneFirma()) return setError('Dibuja tu firma en el recuadro antes de enviar.');
+    if (modo === 'dibujar' && !lienzo.current?.tieneFirma())
+      return setError(
+        lienzo.current?.tieneTrazo()
+          ? 'El trazo es muy corto: haz tu firma completa, ocupando buena parte del recuadro.'
+          : 'Dibuja tu firma en el recuadro antes de enviar.',
+      );
     if (modo === 'imagen' && !imagen) return setError('Selecciona la imagen de tu firma.');
     if (!acepto) return setError('Marca la casilla de declaración para poder firmar.');
     setEnviando(true);
@@ -123,7 +129,7 @@ export default function FirmarActa({ parametro: token }) {
 
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
         {['invalido', 'vencido', 'bloqueado'].includes(enlace) && (
-          <Aviso tono="rojo" titulo={{ invalido: 'Enlace no válido', vencido: 'Este enlace venció', bloqueado: 'Enlace bloqueado' }[enlace]}>
+          <Aviso tono="rojo" principal titulo={{ invalido: 'Enlace no válido', vencido: 'Este enlace venció', bloqueado: 'Enlace bloqueado' }[enlace]}>
             <p>
               {{
                 invalido: 'No encontramos el acta de este enlace. Revisa que esté completo o pide al área de IT que te lo envíe de nuevo.',
@@ -224,6 +230,7 @@ export default function FirmarActa({ parametro: token }) {
                 {modo === 'dibujar' ? (
                   <div className="space-y-2">
                     <LienzoFirma ref={lienzo} onCambio={setTrazado} />
+                    <p className="mt-1 text-xs text-ink-muted sm:hidden">Si te queda justo, gira el celular a horizontal para firmar con más espacio.</p>
                     <div className="flex items-center justify-between">
                       <p className="text-xs text-ink-muted">{trazado ? 'Firma lista.' : 'Firma dentro del recuadro.'}</p>
                       <Button variante="fantasma" tamano="sm" onClick={() => lienzo.current?.limpiar()}>Borrar y repetir</Button>

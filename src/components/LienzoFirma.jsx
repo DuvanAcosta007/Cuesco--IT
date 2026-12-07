@@ -1,9 +1,9 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
 
 const ANCHO = 600;
-const ALTO = 240;
+const ALTO = 320; // más alto = más cómodo para firmar con el dedo en un celular
 
-// Área para firmar con el dedo (o el mouse). Por fuera expone: limpiar(), exportar(), tieneFirma() y evidencia().
+// Área para firmar con el dedo (o el mouse). Por fuera expone: limpiar(), exportar(), tieneFirma(), tieneTrazo() y evidencia().
 // Se guarda cuántos trazos hizo, cuánto tardó y con qué tipo de puntero (dedo, lápiz o mouse): le sirve a IT
 // para valorar la firma al revisarla.
 export default function LienzoFirma({ ref, onCambio }) {
@@ -37,6 +37,7 @@ export default function LienzoFirma({ ref, onCambio }) {
     },
     exportar: () => canvas.current.toDataURL('image/png'),
     tieneFirma: () => suficiente(),
+    tieneTrazo: () => trazo.current.puntos > 0,
     evidencia: () => ({
       trazos: rastro.current.trazos,
       puntos: trazo.current.puntos,

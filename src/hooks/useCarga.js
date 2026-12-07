@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { reducirMovimiento } from './useRacimo';
+import { MODO_API } from '../services/api';
 
 // Pantalla de carga breve al entrar a una sección. Hoy los datos son locales; cuando exista la API,
 // este estado pasará a depender de la petición real.
@@ -19,7 +20,7 @@ export function useCarga(clave, ms = DURACION_CARGA) {
     const omitir = omitirSiguiente;
     queueMicrotask(() => { omitirSiguiente = false; }); // microtarea: así StrictMode (que ejecuta esto dos veces) ve lo mismo
     const ya = clave ? visitadas.has(clave) : false;
-    return !omitir && !ya && !reducirMovimiento();
+    return !omitir && !ya && !reducirMovimiento() && !MODO_API; // con API los datos ya están: no hace falta una espera ficticia
   });
   useEffect(() => {
     if (clave) visitadas.add(clave); // se marca al montar (no al renderizar) para no romper StrictMode

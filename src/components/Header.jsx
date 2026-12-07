@@ -19,15 +19,16 @@ export default function Header({ currentRoute, user, onNavigate, onLogout, onAcc
   };
 
   const claseEnlace = (ruta) =>
-    `py-1 text-sm font-medium border-b-2 transition-colors ${
+    `py-1 pointer-coarse:py-2.5 text-sm font-medium border-b-2 transition-colors ${
       currentRoute === ruta ? 'text-white border-accent-400' : 'text-brand-100 border-transparent hover:text-white'
     }`;
 
   return (
     <header className="sticky top-0 z-40 bg-brand-800 text-white border-b-4 border-accent-400 shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex justify-between items-center gap-4">
-        <button type="button" onClick={() => ir(user ? 'dashboard' : 'home')} aria-label="Ir al inicio" className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
+        <button type="button" onClick={() => ir(user ? 'dashboard' : 'home')} className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400">
           <Logo />
+          <span className="sr-only">, ir al inicio</span>
         </button>
 
         <nav aria-label="Principal" className="hidden md:flex items-center gap-7">
@@ -46,7 +47,7 @@ export default function Header({ currentRoute, user, onNavigate, onLogout, onAcc
             aria-haspopup="dialog"
             aria-expanded={!!accesibilidadAbierta}
             title="Accesibilidad"
-            className="p-1.5 rounded-lg text-brand-100 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+            className="p-1.5 pointer-coarse:p-2.5 rounded-lg text-brand-100 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
           >
             <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="4.5" r="1.8" />
@@ -70,7 +71,7 @@ export default function Header({ currentRoute, user, onNavigate, onLogout, onAcc
           )}
           <button
             type="button"
-            className="md:hidden text-brand-100 hover:text-white p-1"
+            className="md:hidden text-brand-100 hover:text-white p-2.5 -mr-2"
             aria-label="Abrir menú"
             aria-expanded={menuAbierto}
             onClick={() => setMenuAbierto((v) => !v)}
@@ -83,7 +84,7 @@ export default function Header({ currentRoute, user, onNavigate, onLogout, onAcc
       </div>
 
       {menuAbierto && (
-        <nav aria-label="Principal móvil" className="md:hidden border-t border-white/10 px-4 py-3 flex flex-col gap-3 items-start">
+        <nav aria-label="Principal móvil" className="md:hidden border-t border-white/10 px-4 py-3 flex flex-col gap-1 items-start">
           {enlaces.map((e) => (
             <button key={e.ruta} type="button" onClick={() => ir(e.ruta)} aria-current={currentRoute === e.ruta ? 'page' : undefined} className={claseEnlace(e.ruta)}>
               {e.texto}

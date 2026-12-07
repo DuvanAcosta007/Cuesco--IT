@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
@@ -94,6 +95,7 @@ function MantenimientosContenido({ user }) {
     if (form.desc.trim().length < 5) nuevos.desc = 'Describe la novedad (mínimo 5 caracteres).';
     if (Object.keys(nuevos).length) {
       setErrores(nuevos);
+      enfocarPrimerError();
       return;
     }
 
@@ -225,7 +227,7 @@ function MantenimientosContenido({ user }) {
                         {SIGUIENTE[estado].texto}
                       </Button>
                       <Button variante="secundario" tamano="sm" onClick={() => abrirEditar(o)}>Editar</Button>
-                      {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(o)}>Eliminar</Button>}
+                      {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(o)}>Eliminar</Button>}
                     </div>
                   </Card>
                 );

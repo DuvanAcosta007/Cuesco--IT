@@ -9,7 +9,7 @@
   ============================================================
 */
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Marca: verde palma (encabezado, botones principales, enlaces) */
   --color-brand-50: #ecfdf5;
@@ -382,3 +382,46 @@ html[data-movimiento='reducido'] *::after {
 .logo-vivo-escena .estero-lema { animation: e-lema .6s ease-out 1.8s forwards; }
 @media (prefers-reduced-motion: reduce) { .logo-vivo-escena .capa { animation-duration: .01s !important; animation-delay: 0s !important; } }
 html[data-movimiento='reducido'] .logo-vivo-escena .capa { animation-duration: .01s !important; animation-delay: 0s !important; }
+
+/* Tablas apiladas: en móvil cada fila es una tarjeta con «etiqueta: valor», sin scroll horizontal. */
+@media (max-width: 767px) {
+  .tabla-apilada,
+  .tabla-apilada tbody,
+  .tabla-apilada tr,
+  .tabla-apilada td {
+    display: block;
+    width: 100%;
+  }
+  .tabla-apilada thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .tabla-apilada tbody tr {
+    padding: 0.5rem 0;
+  }
+  .tabla-apilada td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.4rem 1rem;
+    text-align: right;
+  }
+  .tabla-apilada td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-ink-soft);
+    text-align: left;
+  }
+  .tabla-apilada td[data-label='Acciones'] {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}

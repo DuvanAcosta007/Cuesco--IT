@@ -1,4 +1,5 @@
 import AuthCard from '../components/ui/AuthCard';
+import { enfocarPrimerError } from '../utils/formularios';
 import EscenaPalma from '../components/EscenaPalma';
 import { useRacimoAutomatico } from '../hooks/useRacimo';
 import Input from '../components/ui/Input';
@@ -21,6 +22,7 @@ export default function Registro({ onNavigate }) {
     const sinCoincidir = errorConfirmacion(form.clave, form.confirmar);
     if (sinCoincidir) {
       setErrores(sinCoincidir);
+      enfocarPrimerError();
       return;
     }
     const res = await registrarUsuario(form);

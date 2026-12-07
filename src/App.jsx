@@ -26,6 +26,7 @@ const Equipos = lazy(cargadores.equipos);
 const Actas = lazy(cargadores.actas);
 const Mantenimientos = lazy(cargadores.mantenimientos);
 const Usuarios = lazy(cargadores.usuarios);
+const Cuenta = lazy(cargadores.cuenta);
 const FirmarActa = lazy(cargadores.firmar);
 
 // publica: visible sin sesión · invitado: solo para quien aún no inició sesión
@@ -39,6 +40,7 @@ const RUTAS = {
   actas: { Pagina: Actas, titulo: 'Actas' },
   mantenimientos: { Pagina: Mantenimientos, titulo: 'Mantenimientos' },
   usuarios: { Pagina: Usuarios, titulo: 'Solicitudes de acceso', soloSuperadmin: true },
+  cuenta: { Pagina: Cuenta, titulo: 'Mi cuenta' },
   'no-encontrada': { Pagina: NoEncontrada, titulo: 'Página no encontrada', publica: true },
   // Enlace que recibe el colaborador (#/firmar/<token>): pública y sin menú, solo ve su acta
   firmar: { Pagina: FirmarActa, titulo: 'Firma de acta', publica: true, aislada: true },
@@ -104,6 +106,12 @@ export default function App() {
     }, reducirMovimiento() ? 400 : DURACION_SPLASH);
   };
 
+  // Mi cuenta: el usuario cambió su nombre de usuario; se actualiza lo que se muestra y lo guardado en la sesión.
+  const actualizarUsuario = (usuario) => {
+    sesion.set(usuario);
+    setUser(usuario);
+  };
+
   const cerrar = () => {
     cerrarSesion();
     sesion.clear();
@@ -150,7 +158,7 @@ export default function App() {
         {splash && <PantallaCarga saliendo={splash === 'saliendo'} etiqueta="Iniciando sesión" />}
         <main ref={contenido} tabIndex={-1} className="flex-1 focus:outline-none">
           <Suspense fallback={null}>
-            <Pagina user={user} onNavigate={navegar} onLogin={iniciar} />
+            <Pagina user={user} onNavigate={navegar} onLogin={iniciar} onUsuario={actualizarUsuario} />
           </Suspense>
         </main>
         <Footer user={user} onNavigate={navegar} />

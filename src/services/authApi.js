@@ -1,5 +1,5 @@
 // Autenticación contra el backend. La contraseña viaja por HTTPS y se guarda con bcrypt en el servidor.
-import { GET, POST, token } from './api';
+import { GET, PATCH, POST, token } from './api';
 import { cargarDatos, vaciarCache } from './dataApi';
 
 export const MIN_CLAVE = 6;
@@ -23,6 +23,15 @@ export async function iniciarSesion(identificador, clave) {
 export async function registrarUsuario({ nombre, cedula, cargo, clave }) {
   const r = await POST('/auth/registro', { nombre, cedula: cedula.trim(), cargo, clave }, { publica: true });
   return r.ok ? { ok: true, pendiente: true } : { ok: false, campo: r.campo, error: r.error };
+}
+
+// Mi cuenta: cambiar el usuario y/o la contraseña (siempre con la contraseña actual).
+export async function actualizarCuenta({ claveActual, usuario, claveNueva }) {
+  const cuerpo = { claveActual };
+  if (usuario !== undefined) cuerpo.usuario = usuario.trim();
+  if (claveNueva !== undefined) cuerpo.claveNueva = claveNueva;
+  const r = await PATCH('/auth/cuenta', cuerpo);
+  return r.ok ? { ok: true, usuario: r.datos.usuario } : { ok: false, campo: r.campo, error: r.error };
 }
 
 export async function restablecerClave(cedula, nuevaClave, codigoIT) {

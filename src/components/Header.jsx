@@ -56,10 +56,16 @@ export default function Header({ currentRoute, user, onNavigate, onLogout, onAcc
           </button>
           {user ? (
             <>
-              <div className="hidden sm:block text-right leading-tight">
-                <p className="text-xs text-white font-semibold">{user.nombre}</p>
-                <p className="text-[0.6875rem] text-brand-200">{ROLES[user.rol] ?? user.rol}</p>
-              </div>
+              <button
+                type="button"
+                onClick={() => ir('cuenta')}
+                title="Mi cuenta: cambiar usuario y contraseña"
+                aria-current={currentRoute === 'cuenta' ? 'page' : undefined}
+                className="hidden sm:block text-right leading-tight rounded-lg px-2 py-1 hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-400"
+              >
+                <span className="block text-xs text-white font-semibold">{user.nombre}</span>
+                <span className="block text-[0.6875rem] text-brand-200">{ROLES[user.rol] ?? user.rol} · Mi cuenta</span>
+              </button>
               <Button variante="claro" tamano="sm" onClick={onLogout}>
                 Cerrar sesión
               </Button>
@@ -90,6 +96,11 @@ export default function Header({ currentRoute, user, onNavigate, onLogout, onAcc
               {e.texto}
             </button>
           ))}
+          {user && (
+            <button type="button" onClick={() => ir('cuenta')} aria-current={currentRoute === 'cuenta' ? 'page' : undefined} className={claseEnlace('cuenta')}>
+              Mi cuenta
+            </button>
+          )}
         </nav>
       )}
       {/* Progreso de lectura: se llena según se hace scroll (solo en navegadores que lo soportan) */}

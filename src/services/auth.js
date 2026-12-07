@@ -5,4 +5,4 @@ import * as remoto from './authApi';
 
 const m = MODO_API ? remoto : local;
 
-export const { MIN_CLAVE, errorConfirmacion, iniciarSesion, registrarUsuario, restablecerClave, restaurarSesion, cerrarSesion } = m;
+export const { MIN_CLAVE, errorConfirmacion, iniciarSesion, registrarUsuario, actualizarCuenta, restablecerClave, restaurarSesion, cerrarSesion } = m;

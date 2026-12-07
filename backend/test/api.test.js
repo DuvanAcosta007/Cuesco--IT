@@ -99,6 +99,35 @@ describe('Seguridad y sesión', () => {
     assert.equal((await api('POST', '/auth/login', { identificador: '52111222', clave: 'nueva123' })).estado, 200);
   });
 
+  test('mi cuenta: cambia usuario y contraseña pidiendo la contraseña actual', async () => {
+    const t = await login('52111222', 'nueva123');
+    // sin la contraseña actual correcta no se cambia nada
+    const mala = await api('PATCH', '/auth/cuenta', { claveActual: 'equivocada', usuario: 'laura.perez' }, t);
+    assert.equal(mala.estado, 403);
+    assert.equal(mala.cuerpo.campo, 'claveActual');
+    // validaciones del usuario
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', usuario: 'a b' }, t)).cuerpo.campo, 'usuario');
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', usuario: 'admin' }, t)).estado, 409);
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', usuario: '1000000000' }, t)).estado, 409); // cédula de otra persona
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123' }, t)).estado, 400);
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', claveNueva: '123' }, t)).cuerpo.campo, 'claveNueva');
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', usuario: 'laura.perez' })).estado, 401);
+    // cambio válido de usuario
+    const ok = await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', usuario: 'laura.perez' }, t);
+    assert.equal(ok.estado, 200);
+    assert.equal(ok.cuerpo.usuario.usuario, 'laura.perez');
+    assert.equal((await api('POST', '/auth/login', { identificador: 'laura.perez', clave: 'nueva123' })).estado, 200);
+    assert.equal((await api('POST', '/auth/login', { identificador: 'LAURA.PEREZ', clave: 'nueva123' })).estado, 200); // sin distinguir mayúsculas
+    assert.equal((await api('POST', '/auth/login', { identificador: '52111222', clave: 'nueva123' })).estado, 200); // la cédula sigue sirviendo
+    // cambio de contraseña
+    assert.equal((await api('PATCH', '/auth/cuenta', { claveActual: 'nueva123', claveNueva: 'otraclave9' }, t)).estado, 200);
+    assert.equal((await api('POST', '/auth/login', { identificador: 'laura.perez', clave: 'nueva123' })).estado, 401);
+    assert.equal((await api('POST', '/auth/login', { identificador: 'laura.perez', clave: 'otraclave9' })).estado, 200);
+    // queda en la bitácora
+    const b = (await api('GET', '/bitacora?limite=500', undefined, token)).cuerpo.map((x) => x.accion);
+    assert.ok(b.includes('usuario_cambiado') && b.includes('clave_cambiada'));
+  });
+
   test('las contraseñas se guardan con bcrypt, nunca en claro', async () => {
     const { rows } = await pool.query("SELECT clave_hash FROM usuarios WHERE usuario = 'admin'");
     assert.match(rows[0].clave_hash, /^\$2[aby]\$12\$/);
@@ -106,12 +135,12 @@ describe('Seguridad y sesión', () => {
   });
 
   test('un usuario desactivado ya no puede entrar ni usar su token', async () => {
-    const t = await login('52111222', 'nueva123');
+    const t = await login('52111222', 'otraclave9');
     assert.equal((await api('GET', '/equipos', undefined, t)).estado, 200);
     const { rows } = await pool.query("SELECT id FROM usuarios WHERE cedula = '52111222'");
     assert.equal((await api('PATCH', `/usuarios/${rows[0].id}/activo`, { activo: false }, token)).estado, 200);
     assert.equal((await api('GET', '/equipos', undefined, t)).estado, 401);
-    assert.equal((await api('POST', '/auth/login', { identificador: '52111222', clave: 'nueva123' })).estado, 401);
+    assert.equal((await api('POST', '/auth/login', { identificador: '52111222', clave: 'otraclave9' })).estado, 401);
     // no puede desactivarse a sí mismo
     assert.equal((await api('PATCH', '/usuarios/1/activo', { activo: false }, token)).estado, 409);
   });

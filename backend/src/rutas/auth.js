@@ -63,6 +63,32 @@ rutasAuth.post('/restablecer', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Mi cuenta: cambiar el nombre de usuario y/o la contraseña. Siempre pide la contraseña actual.
+const usuarioSchema = z.string({ error: 'Escribe el nombre de usuario.' }).trim()
+  .min(3, 'El usuario debe tener mínimo 3 caracteres.').max(30, 'El usuario debe tener máximo 30 caracteres.')
+  .regex(/^[A-Za-z0-9._-]+$/, 'Usa solo letras, números, punto, guion o guion bajo (sin espacios).');
+
+rutasAuth.patch('/cuenta', requiereSesion, async (req, res) => {
+  const d = z.object({ claveActual: z.string().min(1, 'Escribe tu contraseña actual.').max(100), usuario: usuarioSchema.optional(), claveNueva: claveSchema.optional() }).parse(req.body);
+  if (d.usuario === undefined && d.claveNueva === undefined) throw new ErrorApi(400, 'No hay nada que cambiar.');
+  const { rows } = await consulta('SELECT * FROM usuarios WHERE id = $1', [req.usuario.id]);
+  const u = rows[0];
+  if (!(await bcrypt.compare(d.claveActual, u.clave_hash))) {
+    await registrar({ usuario: u, accion: 'cuenta_cambio_fallido', entidad: 'usuario', entidadId: u.id, ip: req.ip });
+    throw new ErrorApi(403, 'La contraseña actual no es correcta.', { campo: 'claveActual' });
+  }
+  if (d.usuario !== undefined && d.usuario.toLowerCase() !== u.usuario.toLowerCase()) {
+    // El usuario no puede repetirse ni coincidir con la cédula de otra persona (con ambos se inicia sesión).
+    const { rows: choque } = await consulta('SELECT 1 FROM usuarios WHERE id <> $2 AND (lower(usuario) = lower($1) OR cedula = $1)', [d.usuario, u.id]);
+    if (choque.length) throw new ErrorApi(409, 'Ese nombre de usuario ya está en uso.', { campo: 'usuario' });
+  }
+  const nuevoUsuario = d.usuario ?? u.usuario;
+  const nuevoHash = d.claveNueva ? await bcrypt.hash(d.claveNueva, 12) : u.clave_hash;
+  const { rows: act } = await consulta('UPDATE usuarios SET usuario = $2, clave_hash = $3 WHERE id = $1 RETURNING *', [u.id, nuevoUsuario, nuevoHash]);
+  await registrar({ usuario: act[0], accion: d.claveNueva ? 'clave_cambiada' : 'usuario_cambiado', entidad: 'usuario', entidadId: u.id, ip: req.ip });
+  res.json({ usuario: modeloUsuario(act[0]) });
+});
+
 rutasAuth.get('/yo', requiereSesion, async (req, res) => {
   const { rows } = await consulta('SELECT * FROM usuarios WHERE id = $1', [req.usuario.id]);
   res.json({ usuario: modeloUsuario(rows[0]) });

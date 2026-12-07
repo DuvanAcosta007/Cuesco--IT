@@ -135,3 +135,14 @@ Todos bajo `/api`. Los de IT exigen `Authorization: Bearer <token>`.
 - El superadministrador es el primer usuario (`admin` en la semilla). Todos los demás usuarios tienen el mismo acceso al sistema; solo él aprueba o rechaza cuentas y puede dar de baja.
 - Una base que ya existía: `npm run db:preparar` aplica la migración `002_aprobacion_usuarios.sql` (las cuentas actuales quedan activas y la primera pasa a superadmin).
 - Cada aprobación o rechazo queda en la bitácora (`cuenta_aprobada`, `cuenta_rechazada`).
+
+## Recuperar el acceso (crear o restablecer el superadministrador)
+
+Si borraste los usuarios o te quedaste sin acceso, desde la carpeta `backend`:
+
+```
+npm run admin:crear -- <usuario> <contraseña> [cédula] [nombre completo]
+```
+
+Ejemplo: `npm run admin:crear -- duvan.admin MiClave123 1098765432 "Duvan Acosta"`.
+Si el usuario ya existe, se le restablece la contraseña y queda activo y como superadministrador. (`db:preparar` solo carga el usuario `admin` cuando no hay usuarios **ni equipos**.)

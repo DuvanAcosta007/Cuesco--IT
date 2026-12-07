@@ -10,6 +10,7 @@
     "dev": "node --watch src/servidor.js",
     "db:migrar": "node scripts/migrar.js",
     "db:semilla": "node scripts/semilla.js",
+    "admin:crear": "node scripts/crear-superadmin.js",
     "db:preparar": "node scripts/migrar.js && node scripts/semilla.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\""
   },

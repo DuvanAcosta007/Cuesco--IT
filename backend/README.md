@@ -146,3 +146,12 @@ npm run admin:crear -- <usuario> <contraseña> [cédula] [nombre completo]
 
 Ejemplo: `npm run admin:crear -- duvan.admin MiClave123 1098765432 "Duvan Acosta"`.
 Si el usuario ya existe, se le restablece la contraseña y queda activo y como superadministrador. (`db:preparar` solo carga el usuario `admin` cuando no hay usuarios **ni equipos**.)
+
+## Empezar con información real (borrar los datos de ejemplo)
+
+```
+cd backend
+npm run datos:limpiar -- --confirmar
+```
+
+Borra todos los equipos, actas, firmas y órdenes de mantenimiento, y los códigos vuelven a empezar desde 1. **Los usuarios se conservan** (no pierdes tu acceso). Añade `--bitacora` para borrar también la bitácora de auditoría. Es irreversible: úsalo una sola vez, antes de cargar datos reales.

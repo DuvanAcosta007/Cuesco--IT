@@ -75,12 +75,6 @@ export default function Login({ onNavigate, onLogin }) {
             <span aria-hidden="true" className="hidden md:inline">&larr;</span>
             Toca la palma para ingresar
           </p>
-          {/* Alternativa visible a tocar la palma: más clara para quien no lo descubre */}
-          <div className="mt-4">
-            <Button type="button" variante="acento" tamano="lg" onClick={tocarPalma}>
-              Ingresar
-            </Button>
-          </div>
         </div>
 
         <div

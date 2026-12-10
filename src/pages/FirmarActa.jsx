@@ -197,7 +197,8 @@ export default function FirmarActa({ parametro: token }) {
                 <Dato k="Cédula" v={acta.cedulaParcial} />
                 <Dato k="Área y cargo" v={`${acta.area} · ${acta.cargo}`} />
                 <Dato k="Equipo" v={`${acta.dispositivo} ${acta.modelo}`} />
-                <Dato k="Número de serie" v={acta.serie} />
+                <Dato k="Serial" v={acta.serie} />
+                {(acta.accesorios ?? []).map((a) => <Dato key={`${a.tipo}-${a.serie}`} k={`Accesorio · ${a.tipo}`} v={`${a.modelo} · Serial ${a.serie}`} />)}
                 <Dato k="Observaciones" v={acta.obs || 'Sin observaciones.'} />
               </dl>
               <p className="text-xs text-ink-muted mt-3">

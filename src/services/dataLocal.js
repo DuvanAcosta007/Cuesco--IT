@@ -49,7 +49,7 @@ export const serieDuplicada = (serie, exceptoId = null) =>
 
 export function historialEquipo(equipoId) {
   return {
-    actas: actas.listar().filter((a) => a.equipoId === equipoId),
+    actas: actas.listar().filter((a) => a.equipoId === equipoId || (a.accesorios ?? []).some((x) => x.equipoId === equipoId)),
     ordenes: ordenes.listar().filter((o) => o.equipoId === equipoId),
   };
 }
@@ -89,7 +89,20 @@ export function registrarActa(datos, usuario) {
   const equipo = equipos.obtener(datos.equipoId);
   if (!equipo) return { ok: false, error: 'El equipo seleccionado ya no existe.' };
 
+  // Accesorios (teclado, mouse…): cada uno sigue la misma regla de estado que el equipo principal.
+  const ids = [...new Set(datos.accesorios ?? [])];
+  if (ids.includes(equipo.id)) return { ok: false, error: 'El equipo principal no puede repetirse como accesorio.' };
+  const esperado = datos.tipo === 'Devolución' ? 'Asignado' : 'Disponible';
+  const accesorios = [];
+  for (const id of ids) {
+    const e = equipos.obtener(id);
+    if (!e) return { ok: false, error: 'Un accesorio seleccionado ya no existe.' };
+    if (e.estado !== esperado) return { ok: false, error: `El accesorio ${e.tipo} ${e.serie} no está ${esperado === 'Asignado' ? 'asignado' : 'disponible'}.` };
+    accesorios.push(e);
+  }
+
   const acta = actas.crear({
+    accesorios: accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie })),
     tipo: datos.tipo,
     colaborador: datos.colaborador.trim(),
     cedula: datos.cedula.trim(),
@@ -109,12 +122,14 @@ export function registrarActa(datos, usuario) {
     fechaFirma: null,
   });
 
-  equipos.actualizar(
-    equipo.id,
-    datos.tipo === 'Devolución'
-      ? { estado: 'Disponible', responsable: '' }
-      : { estado: 'Asignado', responsable: datos.colaborador.trim() },
-  );
+  for (const e of [equipo, ...accesorios]) {
+    equipos.actualizar(
+      e.id,
+      datos.tipo === 'Devolución'
+        ? { estado: 'Disponible', responsable: '' }
+        : { estado: 'Asignado', responsable: datos.colaborador.trim() },
+    );
+  }
   return { ok: true, acta };
 }
 
@@ -182,6 +197,7 @@ const datosPublicos = (acta) => ({
   acta: {
     id: acta.id, tipo: acta.tipo, fecha: acta.fecha, colaborador: acta.colaborador, cedulaParcial: cedulaOculta(acta.cedula),
     area: acta.area, cargo: acta.cargo, dispositivo: acta.dispositivo, modelo: acta.modelo, serie: acta.serie,
+    accesorios: (acta.accesorios ?? []).map(({ tipo, modelo, serie }) => ({ tipo, modelo, serie })),
     obs: acta.obs, motivoRechazo: acta.motivoRechazo ?? '', fechaFirma: acta.fechaFirma, fechaVerificacion: acta.fechaVerificacion ?? null,
   },
 });

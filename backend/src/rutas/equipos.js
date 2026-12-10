@@ -20,7 +20,7 @@ rutasEquipos.get('/:id/historial', async (req, res) => {
   const { rows: eq } = await consulta('SELECT * FROM equipos WHERE id = $1', [id]);
   if (!eq[0]) throw noEncontrado('El equipo');
   const [actas, ordenes] = await Promise.all([
-    consulta(`SELECT ${COLUMNAS_ACTA} FROM actas a WHERE equipo_id = $1 ORDER BY fecha DESC`, [id]),
+    consulta(`SELECT ${COLUMNAS_ACTA} FROM actas a WHERE equipo_id = $1 OR a.accesorios @> $2::jsonb ORDER BY fecha DESC`, [id, JSON.stringify([{ equipoId: id }])]),
     consulta('SELECT * FROM ordenes WHERE equipo_id = $1 ORDER BY fecha DESC', [id]),
   ]);
   res.json({ equipo: modeloEquipo(eq[0]), actas: actas.rows.map((a) => modeloActa(a)), ordenes: ordenes.rows.map(modeloOrden) });
@@ -64,7 +64,9 @@ rutasEquipos.put('/:id', async (req, res) => {
 // Un equipo con historial no se borra: se da de baja para conservar la trazabilidad.
 rutasEquipos.delete('/:id', async (req, res) => {
   const id = idSchema.parse(req.params.id);
-  const { rows } = await consulta('SELECT (SELECT count(*) FROM actas WHERE equipo_id = $1) AS a, (SELECT count(*) FROM ordenes WHERE equipo_id = $1) AS o', [id]);
+  const { rows } = await consulta(
+    'SELECT (SELECT count(*) FROM actas WHERE equipo_id = $1 OR accesorios @> $2::jsonb) AS a, (SELECT count(*) FROM ordenes WHERE equipo_id = $1) AS o',
+    [id, JSON.stringify([{ equipoId: id }])]);
   if (Number(rows[0].a) || Number(rows[0].o)) throw conflicto('El equipo tiene actas u órdenes asociadas. Mejor cámbialo a "Dado de baja".');
   const r = await consulta('DELETE FROM equipos WHERE id = $1 RETURNING serie', [id]);
   if (!r.rows[0]) throw noEncontrado('El equipo');

@@ -12,7 +12,7 @@ export const rutasActas = Router();
 
 // Todo menos la imagen de la firma (pesada): esa solo se pide en el detalle.
 export const COLUMNAS_ACTA = `a.id, a.tipo, a.colaborador, a.cedula, a.area, a.cargo, a.celular, a.correo, a.equipo_id, a.dispositivo, a.modelo, a.serie,
-  a.obs, a.tecnico, a.fecha, a.estado_firma, a.firma_origen, a.firma_evidencia, a.firma_huella, a.firma_dispositivo, a.cedula_confirmada,
+  a.obs, a.tecnico, a.fecha, a.accesorios, a.estado_firma, a.firma_origen, a.firma_evidencia, a.firma_huella, a.firma_dispositivo, a.cedula_confirmada,
   a.fecha_firma, a.verificada_por_nombre, a.fecha_verificacion, a.motivo_rechazo, (a.firma_imagen IS NOT NULL) AS tiene_firma,
   COALESCE((SELECT e.bloqueado FROM enlaces_firma e WHERE e.acta_id = a.id AND NOT e.reemplazado ORDER BY e.id DESC LIMIT 1), false) AS enlace_bloqueado`;
 
@@ -42,22 +42,36 @@ rutasActas.get('/:id', async (req, res) => {
 rutasActas.post('/', async (req, res) => {
   const d = actaSchema.parse(req.body);
   const acta = await transaccion(async (c) => {
-    const { rows } = await c.query('SELECT * FROM equipos WHERE id = $1 FOR UPDATE', [d.equipoId]);
-    const equipo = rows[0];
+    if (d.accesorios.includes(d.equipoId)) throw conflicto('El equipo principal no puede repetirse como accesorio.', { campo: 'accesorios' });
+    // Se bloquean todos los equipos del acta de una vez (en orden, para evitar bloqueos cruzados entre actas simultáneas).
+    const { rows } = await c.query('SELECT * FROM equipos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [[d.equipoId, ...d.accesorios]]);
+    const equipo = rows.find((e) => e.id === d.equipoId);
     if (!equipo) throw noEncontrado('El equipo seleccionado');
     if (equipo.estado === 'Dado de baja') throw conflicto('Ese equipo está dado de baja y no admite actas.', { campo: 'equipoId' });
 
+    // Cada accesorio sigue la misma regla de estado: entrega y préstamo salen de Disponibles; la devolución, de Asignados.
+    const esperado = d.tipo === 'Devolución' ? 'Asignado' : 'Disponible';
+    const accesorios = d.accesorios.map((id) => {
+      const e = rows.find((x) => x.id === id);
+      if (!e) throw noEncontrado('Un accesorio seleccionado');
+      if (e.estado !== esperado) throw conflicto(`El accesorio ${e.tipo} ${e.serie} no está ${esperado === 'Asignado' ? 'asignado' : 'disponible'}.`, { campo: 'accesorios' });
+      return e;
+    });
+
+    const fotoAccesorios = accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie }));
     const creada = await c.query(
-      `INSERT INTO actas (tipo, colaborador, cedula, area, cargo, celular, correo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+      `INSERT INTO actas (tipo, colaborador, cedula, area, cargo, celular, correo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico, accesorios)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
       [d.tipo, d.colaborador, d.cedula, d.area, d.cargo, d.celular, d.correo, equipo.id, equipo.tipo, `${equipo.marca} ${equipo.modelo}`.trim(),
-        equipo.serie, d.obs, req.usuario.id, req.usuario.nombre],
+        equipo.serie, d.obs, req.usuario.id, req.usuario.nombre, JSON.stringify(fotoAccesorios)],
     );
-    await c.query(
-      'UPDATE equipos SET estado = $2, responsable = $3, actualizado_en = now() WHERE id = $1',
-      d.tipo === 'Devolución' ? [equipo.id, 'Disponible', ''] : [equipo.id, 'Asignado', d.colaborador],
-    );
-    await registrar({ usuario: req.usuario, accion: 'acta_creada', entidad: 'acta', entidadId: creada.rows[0].id, detalle: { tipo: d.tipo, equipoId: equipo.id }, ip: req.ip }, c);
+    for (const e of [equipo, ...accesorios]) {
+      await c.query(
+        'UPDATE equipos SET estado = $2, responsable = $3, actualizado_en = now() WHERE id = $1',
+        d.tipo === 'Devolución' ? [e.id, 'Disponible', ''] : [e.id, 'Asignado', d.colaborador],
+      );
+    }
+    await registrar({ usuario: req.usuario, accion: 'acta_creada', entidad: 'acta', entidadId: creada.rows[0].id, detalle: { tipo: d.tipo, equipoId: equipo.id, accesorios: d.accesorios }, ip: req.ip }, c);
     return obtener(creada.rows[0].id, c);
   });
   res.status(201).json(modeloActa(acta));

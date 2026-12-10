@@ -17,6 +17,12 @@ export const TIPOS_EQUIPO = [
   'Teléfono',
 ];
 
+// Accesorios que se entregan junto con el equipo principal en un acta (cada uno se elige del inventario, es opcional).
+export const ACCESORIOS_POR_TIPO = {
+  'PC de mesa': ['Teclado', 'Mouse'],
+  Laptop: ['Monitor', 'Teclado', 'Mouse', 'Base refrigerante'],
+};
+
 // Estos tipos llevan línea telefónica: piden el número de teléfono (obligatorio).
 export const TIPOS_CON_LINEA = ['Teléfono', 'Tablet'];
 

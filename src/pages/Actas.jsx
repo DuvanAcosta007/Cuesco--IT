@@ -13,7 +13,7 @@ import { ACEPTAR, errorArchivo, fmtTamano, MAX_BYTES, MAX_BYTES_DEMO } from '../
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
-import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
+import { ACCESORIOS_POR_TIPO, AREAS, TIPOS_ACTA, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
 import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
 import { useToast } from '../hooks/useToast';
@@ -25,7 +25,7 @@ import SelectorEquipo from '../components/SelectorEquipo';
 import Documentos from '../components/Documentos';
 import { useFormulario } from '../hooks/useFormulario';
 
-const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', accesorios: {}, equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
 
 function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
@@ -68,6 +68,20 @@ function ActasContenido({ user, onNavigate }) {
     ? equipos.listar().filter((e) => e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible') && (!form.tipoEquipo || e.tipo === form.tipoEquipo))
     : [];
 
+  // Accesorios según el equipo principal (por el tipo elegido o por el equipo seleccionado): PC de mesa → teclado y mouse;
+  // laptop → monitor, teclado, mouse y base refrigerante. Cada uno se elige del inventario y es opcional.
+  const equipoPrincipal = form?.equipoId ? equipos.obtener(Number(form.equipoId)) : null;
+  const tipoPrincipal = equipoPrincipal?.tipo ?? form?.tipoEquipo ?? '';
+  const tiposAccesorio = ACCESORIOS_POR_TIPO[tipoPrincipal] ?? [];
+  const opcionesAccesorio = (tipo) =>
+    equipos.listar().filter(
+      (e) =>
+        e.tipo === tipo &&
+        e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible') &&
+        // en una devolución solo los que tiene la misma persona que el equipo principal
+        (form.tipo !== 'Devolución' || !equipoPrincipal || e.responsable === equipoPrincipal.responsable),
+    );
+
   const abrirNueva = () => {
     setAdjuntos([]);
     abrir(FORM_VACIO);
@@ -84,12 +98,12 @@ function ActasContenido({ user, onNavigate }) {
   };
 
   const cambiarTipoEquipo = (e) => {
-    setForm((f) => ({ ...f, tipoEquipo: e.target.value, equipoId: '' }));
+    setForm((f) => ({ ...f, tipoEquipo: e.target.value, equipoId: '', accesorios: {} }));
     setErrores((er) => ({ ...er, equipoId: undefined }));
   };
 
   const cambiarTipo = (e) => {
-    setForm((f) => ({ ...f, tipo: e.target.value, equipoId: '', colaborador: '' }));
+    setForm((f) => ({ ...f, tipo: e.target.value, equipoId: '', colaborador: '', accesorios: {} }));
     setErrores({});
   };
 
@@ -99,6 +113,7 @@ function ActasContenido({ user, onNavigate }) {
     setForm((f) => ({
       ...f,
       equipoId,
+      accesorios: equipo?.tipo === equipos.obtener(Number(f.equipoId))?.tipo ? f.accesorios : {},
       // En una devolución el colaborador es quien tiene el equipo asignado.
       colaborador: f.tipo === 'Devolución' && equipo ? equipo.responsable : f.colaborador,
     }));
@@ -121,7 +136,8 @@ function ActasContenido({ user, onNavigate }) {
       return;
     }
 
-    const res = await registrarActa({ ...form, equipoId: Number(form.equipoId) }, user);
+    const accesorios = tiposAccesorio.map((t) => form.accesorios[t]).filter(Boolean).map(Number);
+    const res = await registrarActa({ ...form, equipoId: Number(form.equipoId), accesorios }, user);
     if (!res.ok) {
       if (res.campo && res.campo in nuevos) setErrores({ [res.campo]: res.error });
       else notificar(res.error, 'error');
@@ -231,6 +247,7 @@ function ActasContenido({ user, onNavigate }) {
               <Celda>
                 <p className="text-ink">{a.dispositivo} {a.modelo}</p>
                 <p className="text-xs font-mono text-ink-muted">{a.serie}</p>
+                {a.accesorios?.length > 0 && <p className="text-xs text-ink-soft">+ {a.accesorios.map((x) => x.tipo).join(', ')}</p>}
               </Celda>
               <Celda className="text-ink-soft">{a.tecnico}</Celda>
               <Celda>
@@ -281,6 +298,24 @@ function ActasContenido({ user, onNavigate }) {
                 detalle={(eq) => eq.serie}
                 vacio={`${form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}${form.tipoEquipo ? ` de tipo ${form.tipoEquipo}` : ''}`}
               />
+              {tiposAccesorio.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-ink-soft mb-2">Accesorios que se {form.tipo === 'Devolución' ? 'devuelven' : 'entregan'} con el equipo (opcional)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {tiposAccesorio.map((t) => (
+                      <SelectorEquipo
+                        key={t}
+                        label={t}
+                        value={form.accesorios[t] ?? ''}
+                        onChange={(e) => setForm((f) => ({ ...f, accesorios: { ...f.accesorios, [t]: e.target.value } }))}
+                        equipos={opcionesAccesorio(t)}
+                        detalle={(eq) => eq.serie}
+                        vacio={`No hay ${t.toLowerCase()} ${form.tipo === 'Devolución' ? 'asignados' : 'disponibles'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               {equiposElegibles.length === 0 && form.tipo !== 'Devolución' && (
                 <p className="mt-2 text-xs text-ink-soft">
                   Registra el equipo primero en{' '}

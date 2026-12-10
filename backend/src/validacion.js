@@ -56,6 +56,8 @@ export const actaSchema = z.object({
   area: texto('Selecciona el área.', 60),
   cargo: textoOpcional(120),
   equipoId: idSchema.refine(Boolean, 'Selecciona el equipo.'),
+  // Accesorios del inventario (teclado, mouse, monitor, base refrigerante) que van en la misma acta.
+  accesorios: z.array(idSchema).max(6, 'Demasiados accesorios.').default([]).transform((ids) => [...new Set(ids)]),
   obs: textoOpcional(1000),
   celular: textoOpcional(20),
   correo: z.union([z.literal(''), z.email('El correo no es válido.')]).default(''),

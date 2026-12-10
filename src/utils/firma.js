@@ -36,7 +36,7 @@ export const cedulaOculta = (cedula) => {
 // Huella SHA-256 del contenido del acta: sirve para demostrar luego que no cambió después de firmarse.
 export async function huellaActa(acta) {
   try {
-    const texto = JSON.stringify([acta.id, acta.tipo, acta.colaborador, acta.area, acta.cargo, acta.dispositivo, acta.modelo, acta.serie, acta.obs, acta.fecha]);
+    const texto = JSON.stringify([acta.id, acta.tipo, acta.colaborador, acta.area, acta.cargo, acta.dispositivo, acta.modelo, acta.serie, acta.obs, acta.fecha, ...(acta.accesorios?.length ? [acta.accesorios.map((a) => [a.tipo, a.serie])] : [])]);
     const bytes = new TextEncoder().encode(texto);
     const hash = await crypto.subtle.digest('SHA-256', bytes);
     return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('');

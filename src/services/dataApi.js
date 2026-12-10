@@ -56,7 +56,7 @@ export const eliminarEquipo = (id) => escribir(DELETE(`/equipos/${id}`));
 export async function registrarActa(datos) {
   const r = await escribir(POST('/actas', {
     tipo: datos.tipo, colaborador: datos.colaborador, cedula: datos.cedula, area: datos.area, cargo: datos.cargo,
-    equipoId: datos.equipoId, obs: datos.obs, celular: datos.celular ?? '', correo: datos.correo ?? '',
+    equipoId: datos.equipoId, accesorios: datos.accesorios ?? [], obs: datos.obs, celular: datos.celular ?? '', correo: datos.correo ?? '',
   }));
   return r.ok ? { ok: true, acta: r.datos } : r;
 }

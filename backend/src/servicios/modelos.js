@@ -13,7 +13,7 @@ export const modeloEquipo = (e) => ({
 export const modeloActa = (a, { conFirma = false } = {}) => ({
   id: a.id, tipo: a.tipo, colaborador: a.colaborador, cedula: a.cedula, area: a.area, cargo: a.cargo,
   celular: a.celular, correo: a.correo, equipoId: a.equipo_id, dispositivo: a.dispositivo, modelo: a.modelo, serie: a.serie,
-  obs: a.obs, tecnico: a.tecnico, fecha: iso(a.fecha),
+  obs: a.obs, tecnico: a.tecnico, fecha: iso(a.fecha), accesorios: a.accesorios ?? [],
   estadoFirma: a.estado_firma, firmada: a.estado_firma === 'verificada',
   tieneFirma: Boolean(a.tiene_firma ?? a.firma_imagen),
   firmaOrigen: a.firma_origen, firmaEvidencia: a.firma_evidencia, firmaHuella: a.firma_huella, firmaDispositivo: a.firma_dispositivo,

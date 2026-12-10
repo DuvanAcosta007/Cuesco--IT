@@ -6,7 +6,7 @@ const CAPAS = ['engranaje', 'palma', 'gota', 'nombre', 'lema'];
 // Logo de Extractora El Estero. Al pasar el cursor por encima (o al hacer clic / tocarlo) repite
 // la animación de las capas de la carga inicial. Se ve siempre el logo completo; las capas solo se
 // montan mientras dura la animación. Con "reducir movimiento" no anima.
-export default function LogoAnimado({ className = '' }) {
+export default function LogoAnimado({ className = '', id }) {
   const [animando, setAnimando] = useState(false);
   const ocupado = useRef(false);
 
@@ -23,6 +23,7 @@ export default function LogoAnimado({ className = '' }) {
 
   return (
     <div
+      id={id}
       className={`logo-vivo ${animando ? 'animando' : ''} ${className}`}
       onPointerEnter={iniciar}
       onClick={iniciar}

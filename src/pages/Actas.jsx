@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { esAdministrador } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
@@ -8,8 +8,9 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { actas, detalleActa, eliminarActa, equipos, MODO_API, registrarActa, subirDocumento } from '../services/data';
-import { ACEPTAR, errorArchivo, fmtTamano, MAX_BYTES, MAX_BYTES_DEMO } from '../utils/documentos';
+import { actas, detalleActa, eliminarActa, equipos, registrarActa } from '../services/data';
+import AdjuntosNuevos from '../components/AdjuntosNuevos';
+import { subirAdjuntos } from '../utils/adjuntos';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
@@ -51,8 +52,6 @@ function ActasContenido({ user, onNavigate }) {
   const [paraRevisar, setParaRevisar] = useState(null);
   const [conDocumentos, setConDocumentos] = useState(null);
   const [adjuntos, setAdjuntos] = useState([]); // documentos que se cargan junto con el acta nueva
-  const entradaAdjuntos = useRef(null);
-  const maximoArchivo = MODO_API ? MAX_BYTES : MAX_BYTES_DEMO;
 
   const refrescar = () => setLista(actas.listar());
 
@@ -85,16 +84,6 @@ function ActasContenido({ user, onNavigate }) {
   const abrirNueva = () => {
     setAdjuntos([]);
     abrir(FORM_VACIO);
-  };
-
-  const elegirAdjuntos = (e) => {
-    const nuevos = [...e.target.files];
-    e.target.value = '';
-    for (const a of nuevos) {
-      const problema = errorArchivo(a, maximoArchivo);
-      if (problema) notificar(problema, 'error');
-      else setAdjuntos((lista) => [...lista, a]);
-    }
   };
 
   const cambiarTipoEquipo = (e) => {
@@ -144,16 +133,8 @@ function ActasContenido({ user, onNavigate }) {
       return;
     }
     // Los documentos elegidos se suben al acta ya creada.
-    let fallidos = 0;
-    for (const archivo of adjuntos) {
-      const r = await subirDocumento('acta', res.acta.id, archivo);
-      if (!r.ok) {
-        fallidos += 1;
-        notificar(r.error, 'error');
-      }
-    }
+    const docs = await subirAdjuntos('acta', res.acta.id, adjuntos, notificar);
     setAdjuntos([]);
-    const docs = adjuntos.length - fallidos;
     notificar(`Acta ${codigoActa(res.acta.id)} guardada${docs ? ` con ${docs} ${docs === 1 ? 'documento' : 'documentos'}` : ''}. Pulsa "Enviar a firmar" para mandársela al colaborador.`, 'exito');
     cerrar();
     refrescar();
@@ -324,8 +305,10 @@ function ActasContenido({ user, onNavigate }) {
               )}
             </section>
 
+            <AdjuntosNuevos titulo="2. Documentos (opcional)" archivos={adjuntos} onCambio={setAdjuntos} />
+
             <section>
-              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">2. Datos del colaborador</h3>
+              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">3. Datos del colaborador</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input label="Nombre completo" value={form.colaborador} onChange={cambiar('colaborador')} error={errores.colaborador} required />
                 <Input label="Número de cédula" value={form.cedula} onChange={cambiar('cedula')} error={errores.cedula} inputMode="numeric" required />
@@ -344,25 +327,6 @@ function ActasContenido({ user, onNavigate }) {
               onChange={cambiar('obs')}
               placeholder="Detalle rayones, accesorios incluidos o estado físico…"
             />
-
-            <section>
-              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">3. Documentos (opcional)</h3>
-              <div className="flex flex-wrap items-center gap-3">
-                <Button variante="secundario" tamano="sm" onClick={() => entradaAdjuntos.current?.click()}>+ Cargar documento</Button>
-                <span className="text-xs text-ink-muted">PDF, imágenes, Word o Excel · máximo {fmtTamano(maximoArchivo)} por archivo. Se cargan al guardar el acta.</span>
-                <input ref={entradaAdjuntos} type="file" accept={ACEPTAR} multiple onChange={elegirAdjuntos} className="sr-only" tabIndex={-1} aria-label="Elegir documentos para el acta" />
-              </div>
-              {adjuntos.length > 0 && (
-                <ul className="mt-3 divide-y divide-line border border-line rounded-xl">
-                  {adjuntos.map((a, i) => (
-                    <li key={`${a.name}-${i}`} className="px-4 py-2 flex items-center justify-between gap-3">
-                      <span className="text-sm text-ink truncate">{a.name} <span className="text-xs text-ink-soft">· {fmtTamano(a.size)}</span></span>
-                      <Button variante="peligroSuave" tamano="sm" onClick={() => setAdjuntos((l) => l.filter((_, j) => j !== i))} aria-label={`Quitar ${a.name}`}>Quitar</Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
 
             <PieFormulario onCancelar={cerrar} textoGuardar="Guardar y generar acta" />
           </form>

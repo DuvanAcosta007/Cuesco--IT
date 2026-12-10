@@ -21,6 +21,8 @@ import ListaActividad from '../components/ui/ListaActividad';
 import { useFormulario } from '../hooks/useFormulario';
 import { itemActa, itemOrden, masRecientePrimero } from '../utils/actividad';
 import Documentos from '../components/Documentos';
+import AdjuntosNuevos from '../components/AdjuntosNuevos';
+import { subirAdjuntos } from '../utils/adjuntos';
 
 const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', telefono: '', area: AREAS[0], estado: 'Disponible', fechaIngreso: '', obs: '' };
 
@@ -37,6 +39,8 @@ function EquiposContenido({ user }) {
   const [editandoId, setEditandoId] = useState(null);
   const [porEliminar, setPorEliminar] = useState(null);
   const [hojaDeVida, setHojaDeVida] = useState(null);
+  const [conDocumentos, setConDocumentos] = useState(null);
+  const [adjuntos, setAdjuntos] = useState([]); // documentos que se cargan al guardar el equipo
 
   const refrescar = () => setLista(equipos.listar());
 
@@ -50,11 +54,13 @@ function EquiposContenido({ user }) {
   const conLinea = form !== null && TIPOS_CON_LINEA.includes(form.tipo);
 
   const abrirNuevo = () => {
+    setAdjuntos([]);
     setEditandoId(null);
     abrir({ ...FORM_VACIO, fechaIngreso: new Date().toISOString().slice(0, 10) });
   };
 
   const abrirEditar = (equipo) => {
+    setAdjuntos([]);
     setEditandoId(equipo.id);
     abrir({ ...FORM_VACIO, ...equipo });
   };
@@ -107,7 +113,10 @@ function EquiposContenido({ user }) {
       else notificar(res.error, 'error');
       return;
     }
-    notificar(editandoId ? 'Equipo actualizado.' : `Equipo ${codigoEquipo(res.equipo.id)} registrado.`, 'exito');
+    const docs = await subirAdjuntos('equipo', res.equipo.id, adjuntos, notificar);
+    setAdjuntos([]);
+    const conDocs = docs ? ` con ${docs} ${docs === 1 ? 'documento' : 'documentos'}` : '';
+    notificar(editandoId ? `Equipo actualizado${conDocs}.` : `Equipo ${codigoEquipo(res.equipo.id)} registrado${conDocs}.`, 'exito');
     cerrar();
     refrescar();
   };
@@ -192,6 +201,7 @@ function EquiposContenido({ user }) {
               <Celda><Badge tono={TONO_ESTADO_EQUIPO[e.estado]}>{e.estado}</Badge></Celda>
               <Celda>
                 <div className="flex justify-end gap-2">
+                  <Button variante="secundario" tamano="sm" onClick={() => setConDocumentos(e)}>Documentos</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => setHojaDeVida(e)}>Hoja de vida</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => abrirEditar(e)}>Editar</Button>
                   {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(e)}>Eliminar</Button>}
@@ -224,9 +234,20 @@ function EquiposContenido({ user }) {
               )}
             </div>
             <Input as="textarea" rows="3" label="Observaciones" value={form.obs} onChange={cambiar('obs')} placeholder="Accesorios, características, notas técnicas…" />
+            <AdjuntosNuevos titulo="Documentos (opcional)" archivos={adjuntos} onCambio={setAdjuntos} />
             {!editandoId && <p className="text-xs text-ink-muted">El equipo se registra como "Disponible"; pasa a "Asignado" al generar un acta de entrega.</p>}
             <PieFormulario onCancelar={cerrar} textoGuardar={editandoId ? 'Guardar cambios' : 'Registrar equipo'} />
           </form>
+        )}
+      </Modal>
+
+      {/* Documentos del equipo */}
+      <Modal abierto={conDocumentos !== null} titulo={conDocumentos ? `Documentos · ${codigoEquipo(conDocumentos.id)}` : ''} onCerrar={() => setConDocumentos(null)} ancho="max-w-2xl">
+        {conDocumentos && (
+          <div className="space-y-4">
+            <p className="text-sm text-ink-soft">{[conDocumentos.tipo, marcaModelo(conDocumentos)].filter(Boolean).join(' · ')} · Serial {conDocumentos.serie}</p>
+            <Documentos entidad="equipo" id={conDocumentos.id} />
+          </div>
         )}
       </Modal>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { esAdministrador } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
@@ -8,11 +8,12 @@ import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { actas, detalleActa, eliminarActa, equipos, registrarActa } from '../services/data';
+import { actas, detalleActa, eliminarActa, equipos, MODO_API, registrarActa, subirDocumento } from '../services/data';
+import { ACEPTAR, errorArchivo, fmtTamano, MAX_BYTES, MAX_BYTES_DEMO } from '../utils/documentos';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
-import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA } from '../utils/constants';
+import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
 import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
 import { useToast } from '../hooks/useToast';
@@ -24,7 +25,7 @@ import SelectorEquipo from '../components/SelectorEquipo';
 import Documentos from '../components/Documentos';
 import { useFormulario } from '../hooks/useFormulario';
 
-const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
 
 function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
@@ -49,6 +50,9 @@ function ActasContenido({ user, onNavigate }) {
   const [paraEnviar, setParaEnviar] = useState(null);
   const [paraRevisar, setParaRevisar] = useState(null);
   const [conDocumentos, setConDocumentos] = useState(null);
+  const [adjuntos, setAdjuntos] = useState([]); // documentos que se cargan junto con el acta nueva
+  const entradaAdjuntos = useRef(null);
+  const maximoArchivo = MODO_API ? MAX_BYTES : MAX_BYTES_DEMO;
 
   const refrescar = () => setLista(actas.listar());
 
@@ -61,10 +65,28 @@ function ActasContenido({ user, onNavigate }) {
 
   // Entrega y préstamo salen de los equipos disponibles; la devolución, de los asignados.
   const equiposElegibles = form
-    ? equipos.listar().filter((e) => e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible'))
+    ? equipos.listar().filter((e) => e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible') && (!form.tipoEquipo || e.tipo === form.tipoEquipo))
     : [];
 
-  const abrirNueva = () => abrir(FORM_VACIO);
+  const abrirNueva = () => {
+    setAdjuntos([]);
+    abrir(FORM_VACIO);
+  };
+
+  const elegirAdjuntos = (e) => {
+    const nuevos = [...e.target.files];
+    e.target.value = '';
+    for (const a of nuevos) {
+      const problema = errorArchivo(a, maximoArchivo);
+      if (problema) notificar(problema, 'error');
+      else setAdjuntos((lista) => [...lista, a]);
+    }
+  };
+
+  const cambiarTipoEquipo = (e) => {
+    setForm((f) => ({ ...f, tipoEquipo: e.target.value, equipoId: '' }));
+    setErrores((er) => ({ ...er, equipoId: undefined }));
+  };
 
   const cambiarTipo = (e) => {
     setForm((f) => ({ ...f, tipo: e.target.value, equipoId: '', colaborador: '' }));
@@ -105,7 +127,18 @@ function ActasContenido({ user, onNavigate }) {
       else notificar(res.error, 'error');
       return;
     }
-    notificar(`Acta ${codigoActa(res.acta.id)} guardada. Pulsa "Enviar a firmar" para mandársela al colaborador.`, 'exito');
+    // Los documentos elegidos se suben al acta ya creada.
+    let fallidos = 0;
+    for (const archivo of adjuntos) {
+      const r = await subirDocumento('acta', res.acta.id, archivo);
+      if (!r.ok) {
+        fallidos += 1;
+        notificar(r.error, 'error');
+      }
+    }
+    setAdjuntos([]);
+    const docs = adjuntos.length - fallidos;
+    notificar(`Acta ${codigoActa(res.acta.id)} guardada${docs ? ` con ${docs} ${docs === 1 ? 'documento' : 'documentos'}` : ''}. Pulsa "Enviar a firmar" para mandársela al colaborador.`, 'exito');
     cerrar();
     refrescar();
   };
@@ -230,6 +263,15 @@ function ActasContenido({ user, onNavigate }) {
 
             <section>
               <h3 className="text-sm font-semibold text-accent-700 uppercase tracking-wider mb-3">1. Equipo</h3>
+              <Input
+                as="select"
+                label="Tipo de equipo"
+                value={form.tipoEquipo}
+                onChange={cambiarTipoEquipo}
+                todos="Todos los tipos"
+                opciones={tiposConExistentes(equipos.listar().map((e) => e.tipo))}
+                className="mb-4"
+              />
               <SelectorEquipo
                 label="Equipo del inventario"
                 value={form.equipoId}
@@ -237,7 +279,7 @@ function ActasContenido({ user, onNavigate }) {
                 error={errores.equipoId}
                 equipos={equiposElegibles}
                 detalle={(eq) => eq.serie}
-                vacio={form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}
+                vacio={`${form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}${form.tipoEquipo ? ` de tipo ${form.tipoEquipo}` : ''}`}
               />
               {equiposElegibles.length === 0 && form.tipo !== 'Devolución' && (
                 <p className="mt-2 text-xs text-ink-soft">
@@ -267,6 +309,25 @@ function ActasContenido({ user, onNavigate }) {
               onChange={cambiar('obs')}
               placeholder="Detalle rayones, accesorios incluidos o estado físico…"
             />
+
+            <section>
+              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">3. Documentos (opcional)</h3>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variante="secundario" tamano="sm" onClick={() => entradaAdjuntos.current?.click()}>+ Cargar documento</Button>
+                <span className="text-xs text-ink-muted">PDF, imágenes, Word o Excel · máximo {fmtTamano(maximoArchivo)} por archivo. Se cargan al guardar el acta.</span>
+                <input ref={entradaAdjuntos} type="file" accept={ACEPTAR} multiple onChange={elegirAdjuntos} className="sr-only" tabIndex={-1} aria-label="Elegir documentos para el acta" />
+              </div>
+              {adjuntos.length > 0 && (
+                <ul className="mt-3 divide-y divide-line border border-line rounded-xl">
+                  {adjuntos.map((a, i) => (
+                    <li key={`${a.name}-${i}`} className="px-4 py-2 flex items-center justify-between gap-3">
+                      <span className="text-sm text-ink truncate">{a.name} <span className="text-xs text-ink-soft">· {fmtTamano(a.size)}</span></span>
+                      <Button variante="peligroSuave" tamano="sm" onClick={() => setAdjuntos((l) => l.filter((_, j) => j !== i))} aria-label={`Quitar ${a.name}`}>Quitar</Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             <PieFormulario onCancelar={cerrar} textoGuardar="Guardar y generar acta" />
           </form>

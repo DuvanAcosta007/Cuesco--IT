@@ -1,17 +1,15 @@
 export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
 
 export const TIPOS_EQUIPO = [
-  'Laptop',
   'PC de mesa',
-  'CPU',
+  'Laptop',
   'Mouse',
   'Teclado',
-  'Impresora',
-  'Teléfono',
-  'Tablet',
-  'Base refrigerante',
+  'Monitor',
   'UPS',
-  'Otro',
+  'Impresora',
+  'Cargador de laptop',
+  'Base refrigerante',
 ];
 
 // Lista de tipos para formularios y filtros: la oficial más los que ya existan en el inventario (datos antiguos).

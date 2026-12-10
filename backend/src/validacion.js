@@ -19,17 +19,35 @@ export const claveSchema = z.string({ error: 'Escribe la contraseña.' })
   .refine(esClaveSegura, MENSAJE_CLAVE);
 export const idSchema = z.coerce.number().int().positive();
 
+// Tipos de equipo que llevan línea telefónica: para ellos el número de teléfono es obligatorio.
+export const TIPOS_CON_LINEA = ['Teléfono', 'Tablet'];
+
+// Acepta "313 401 0142", "(313) 401-0142" o "+57 313 401 0142"; se guarda solo con los 10 dígitos.
+const telefonoSchema = z.string().trim().max(25, 'El teléfono es demasiado largo.').default('').superRefine((v, ctx) => {
+  if (v && !/^[\d\s()+-]+$/.test(v)) ctx.addIssue({ code: 'custom', message: 'El teléfono solo puede tener números.' });
+});
+export const normalizarTelefono = (v) => {
+  const d = String(v ?? '').replace(/\D/g, '');
+  return d.length === 12 && d.startsWith('57') ? d.slice(2) : d;
+};
+
 export const equipoSchema = z.object({
   tipo: texto('Selecciona el tipo.', 60),
   marca: texto('Indica la marca.', 80),
   modelo: texto('Indica el modelo.', 80),
-  serie: texto('Indica el número de serie.', 80),
+  serie: texto('Indica el serial.', 80),
+  telefono: telefonoSchema,
   area: texto('Selecciona el área.', 60),
   estado: z.enum(ESTADOS_EQUIPO, { error: 'Estado no válido.' }).default('Disponible'),
   responsable: z.string().trim().max(120).optional(), // sin enviar = no se cambia
   fechaIngreso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha de ingreso no es válida.').optional(),
   obs: textoOpcional(1000),
-});
+}).superRefine((d, ctx) => {
+  if (!TIPOS_CON_LINEA.includes(d.tipo)) return;
+  const numero = normalizarTelefono(d.telefono);
+  if (!numero) ctx.addIssue({ code: 'custom', path: ['telefono'], message: 'Escribe el número de teléfono.' });
+  else if (!/^\d{10}$/.test(numero)) ctx.addIssue({ code: 'custom', path: ['telefono'], message: 'El teléfono debe tener 10 dígitos.' });
+}).transform((d) => ({ ...d, telefono: TIPOS_CON_LINEA.includes(d.tipo) ? normalizarTelefono(d.telefono) : '' }));
 
 export const actaSchema = z.object({
   tipo: z.enum(TIPOS_ACTA, { error: 'Tipo de acta no válido.' }),

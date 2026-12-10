@@ -166,7 +166,7 @@ describe('Equipos', () => {
     assert.equal(r.estado, 200);
     assert.equal(r.cuerpo.length, 8);
     const e = r.cuerpo.find((x) => x.serie === 'DL-5440-8841');
-    assert.deepEqual(Object.keys(e).sort(), ['area', 'estado', 'fechaIngreso', 'id', 'marca', 'modelo', 'obs', 'responsable', 'serie', 'tipo']);
+    assert.deepEqual(Object.keys(e).sort(), ['area', 'estado', 'fechaIngreso', 'id', 'marca', 'modelo', 'obs', 'responsable', 'serie', 'telefono', 'tipo']);
     assert.equal(e.fechaIngreso, '2025-06-18');
   });
 
@@ -190,6 +190,30 @@ describe('Equipos', () => {
     assert.equal(r.estado, 400);
     assert.equal(r.cuerpo.campo, 'marca');
     assert.equal((await api('POST', '/equipos', { ...nuevo, serie: 'Z-1', estado: 'Roto' }, token)).estado, 400);
+  });
+
+  test('teléfono y tablet exigen el número de teléfono (10 dígitos); los demás tipos lo ignoran', async () => {
+    const tel = { ...nuevo, tipo: 'Teléfono', marca: 'Xiaomi', modelo: 'Redmi 13', serie: 'TEL-001' };
+    const sin = await api('POST', '/equipos', tel, token);
+    assert.equal(sin.estado, 400);
+    assert.equal(sin.cuerpo.campo, 'telefono');
+    const corto = await api('POST', '/equipos', { ...tel, telefono: '31340' }, token);
+    assert.equal(corto.estado, 400);
+    assert.match(corto.cuerpo.error, /10 dígitos/);
+    assert.equal((await api('POST', '/equipos', { ...tel, telefono: 'abc' }, token)).estado, 400);
+    const ok = await api('POST', '/equipos', { ...tel, telefono: '+57 313 401 0142' }, token);
+    assert.equal(ok.estado, 201);
+    assert.equal(ok.cuerpo.telefono, '3134010142');
+    const tablet = await api('POST', '/equipos', { ...tel, tipo: 'Tablet', modelo: 'Redmi Pad SE', serie: 'TAB-001', telefono: '(310) 555-0199' }, token);
+    assert.equal(tablet.cuerpo.telefono, '3105550199');
+    // un portátil no lleva teléfono: si llega, se descarta
+    const laptop = await api('POST', '/equipos', { ...nuevo, serie: 'LP-TEL-1', telefono: '3134010142' }, token);
+    assert.equal(laptop.estado, 201);
+    assert.equal(laptop.cuerpo.telefono, '');
+    // al cambiar un teléfono a otro tipo, el número se borra
+    const cambio = await api('PUT', `/equipos/${ok.cuerpo.id}`, { ...tel, tipo: 'Mouse', telefono: '3134010142' }, token);
+    assert.equal(cambio.cuerpo.telefono, '');
+    for (const id of [ok.cuerpo.id, tablet.cuerpo.id, laptop.cuerpo.id]) await api('DELETE', `/equipos/${id}`, undefined, token);
   });
 
   test('edita un equipo y conserva el responsable si no se envía', async () => {

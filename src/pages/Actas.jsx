@@ -21,6 +21,7 @@ import BarraFiltros from '../components/ui/BarraFiltros';
 import TablaDatos, { Celda } from '../components/ui/TablaDatos';
 import PieFormulario from '../components/ui/PieFormulario';
 import SelectorEquipo from '../components/SelectorEquipo';
+import Documentos from '../components/Documentos';
 import { useFormulario } from '../hooks/useFormulario';
 
 const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
@@ -47,6 +48,7 @@ function ActasContenido({ user, onNavigate }) {
   const [porEliminar, setPorEliminar] = useState(null);
   const [paraEnviar, setParaEnviar] = useState(null);
   const [paraRevisar, setParaRevisar] = useState(null);
+  const [conDocumentos, setConDocumentos] = useState(null);
 
   const refrescar = () => setLista(actas.listar());
 
@@ -208,6 +210,7 @@ function ActasContenido({ user, onNavigate }) {
                   {['pendiente', 'rechazada'].includes(estadoFirma(a)) && <Button tamano="sm" onClick={() => setParaEnviar(a)}>Enviar a firmar</Button>}
                   {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => revisar(a)}>Revisar firma</Button>}
                   {estadoFirma(a) === 'verificada' && (a.firma || a.tieneFirma) && <Button variante="secundario" tamano="sm" onClick={() => revisar(a)}>Ver firma</Button>}
+                  <Button variante="secundario" tamano="sm" onClick={() => setConDocumentos(a)}>Documentos</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
                   {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
                 </div>
@@ -270,13 +273,22 @@ function ActasContenido({ user, onNavigate }) {
         )}
       </Modal>
 
+      <Modal abierto={conDocumentos !== null} titulo={conDocumentos ? `Documentos · ${codigoActa(conDocumentos.id)}` : ''} onCerrar={() => setConDocumentos(null)} ancho="max-w-2xl">
+        {conDocumentos && (
+          <div className="space-y-4">
+            <p className="text-sm text-ink-soft">{conDocumentos.tipo} · {conDocumentos.colaborador} · {conDocumentos.dispositivo} {conDocumentos.modelo}</p>
+            <Documentos entidad="acta" id={conDocumentos.id} />
+          </div>
+        )}
+      </Modal>
+
       {paraEnviar && <ModalEnviarFirma acta={paraEnviar} onCerrar={() => setParaEnviar(null)} onCambio={refrescar} />}
       {paraRevisar && <ModalVerificarFirma acta={paraRevisar} user={user} onCerrar={() => setParaRevisar(null)} onCambio={refrescar} />}
 
       <ConfirmModal
         abierto={porEliminar !== null}
         titulo="Eliminar acta"
-        mensaje={porEliminar ? `¿Eliminar el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}? Esta acción no se puede deshacer y no cambia el estado del equipo.` : ''}
+        mensaje={porEliminar ? `¿Eliminar el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}? También se borran los documentos cargados a esta acta. Esta acción no se puede deshacer y no cambia el estado del equipo.` : ''}
         textoConfirmar="Eliminar"
         onConfirmar={confirmarEliminar}
         onCancelar={() => setPorEliminar(null)}

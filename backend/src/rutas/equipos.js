@@ -30,9 +30,9 @@ rutasEquipos.post('/', async (req, res) => {
   const d = equipoSchema.parse(req.body);
   try {
     const { rows } = await consulta(
-      `INSERT INTO equipos (tipo, marca, modelo, serie, area, responsable, estado, fecha_ingreso, obs)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::date, CURRENT_DATE), $9) RETURNING *`,
-      [d.tipo, d.marca, d.modelo, d.serie, d.area, d.responsable ?? '', d.estado, d.fechaIngreso ?? null, d.obs],
+      `INSERT INTO equipos (tipo, marca, modelo, serie, area, responsable, estado, fecha_ingreso, obs, telefono)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8::date, CURRENT_DATE), $9, $10) RETURNING *`,
+      [d.tipo, d.marca, d.modelo, d.serie, d.area, d.responsable ?? '', d.estado, d.fechaIngreso ?? null, d.obs, d.telefono],
     );
     await registrar({ usuario: req.usuario, accion: 'equipo_creado', entidad: 'equipo', entidadId: rows[0].id, detalle: { serie: d.serie }, ip: req.ip });
     res.status(201).json(modeloEquipo(rows[0]));
@@ -48,9 +48,9 @@ rutasEquipos.put('/:id', async (req, res) => {
   try {
     const { rows } = await consulta(
       `UPDATE equipos SET tipo = $2, marca = $3, modelo = $4, serie = $5, area = $6, estado = $7,
-         responsable = COALESCE($8, responsable), fecha_ingreso = COALESCE($9::date, fecha_ingreso), obs = $10, actualizado_en = now()
+         responsable = COALESCE($8, responsable), fecha_ingreso = COALESCE($9::date, fecha_ingreso), obs = $10, telefono = $11, actualizado_en = now()
        WHERE id = $1 RETURNING *`,
-      [id, d.tipo, d.marca, d.modelo, d.serie, d.area, d.estado, d.responsable ?? null, d.fechaIngreso ?? null, d.obs],
+      [id, d.tipo, d.marca, d.modelo, d.serie, d.area, d.estado, d.responsable ?? null, d.fechaIngreso ?? null, d.obs, d.telefono],
     );
     if (!rows[0]) throw noEncontrado('El equipo');
     await registrar({ usuario: req.usuario, accion: 'equipo_editado', entidad: 'equipo', entidadId: id, detalle: { estado: d.estado }, ip: req.ip });

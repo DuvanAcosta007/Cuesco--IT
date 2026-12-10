@@ -11,6 +11,15 @@ export const codigoOrden = (id) => `OS-${pad(id)}`;
 export const fmt = (d) =>
   d ? new Date(d).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' }) : '—';
 
+// "Marca Modelo" del equipo sin repetir lo que ya dice el tipo (ej.: tipo "Impresora Epson L3210" → no vuelve a poner "Epson L3210").
+export const marcaModelo = (e) => {
+  const tipo = norm(e.tipo);
+  return [e.marca, e.modelo].filter((t) => t && !tipo.includes(norm(t))).join(' ');
+};
+
+// 3134010142 → 313 401 0142
+export const fmtTelefono = (t) => String(t ?? '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
+
 export const fmtFecha = (d) => (d ? new Date(d).toLocaleDateString('es-CO') : '—');
 
 // Normaliza texto para búsquedas sin importar mayúsculas ni tildes.

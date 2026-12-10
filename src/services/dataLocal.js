@@ -1,7 +1,8 @@
 // Capa de datos. Hoy guarda en el navegador (localStorage); cuando exista el backend
 // solo hay que reemplazar el cuerpo de estas funciones por llamadas a la API (fetch),
 // sin tocar las páginas.
-import { Store } from '../utils/store';
+import { Store, sesion } from '../utils/store';
+import { errorArchivo, guardarBlob, MAX_BYTES_DEMO } from '../utils/documentos';
 import { SEED } from './seed';
 import { cedulaOculta, estadoFirma } from '../utils/firma';
 
@@ -60,6 +61,7 @@ export function eliminarEquipo(id) {
     return { ok: false, error: 'El equipo tiene actas u órdenes asociadas. Mejor cámbialo a "Dado de baja".' };
   }
   equipos.eliminar(id);
+  borrarDocumentosDe('equipo', id);
   return { ok: true };
 }
 
@@ -75,6 +77,7 @@ export function guardarEquipo(id, datos) {
 
 export const eliminarActa = (id) => {
   actas.eliminar(id);
+  borrarDocumentosDe('acta', id);
   return { ok: true };
 };
 
@@ -271,6 +274,58 @@ export function eliminarOrden(id) {
   if (orden && orden.estado !== 'Cerrada' && orden.equipoId) liberarEquipo(orden.equipoId);
   ordenes.eliminar(id);
 }
+
+// ---------- Documentos adjuntos (equipos y actas) ----------
+// En modo demostración los archivos se guardan en el navegador (por eso el límite es de 1 MB); con el backend van a la base de datos.
+
+const documentosGuardados = () => Store.get('documentos', []);
+const sinContenido = ({ contenido, ...datos }) => datos; // eslint-disable-line no-unused-vars
+
+function borrarDocumentosDe(entidad, entidadId) {
+  Store.set('documentos', documentosGuardados().filter((d) => !(d.entidad === entidad && d.entidadId === entidadId)));
+}
+
+export const listarDocumentos = async (entidad, id) => ({
+  ok: true,
+  documentos: documentosGuardados().filter((d) => d.entidad === entidad && d.entidadId === id).map(sinContenido),
+});
+
+const leerComoTexto = (archivo) =>
+  new Promise((ok, fallo) => {
+    const lector = new FileReader();
+    lector.onload = () => ok(lector.result);
+    lector.onerror = () => fallo(lector.error);
+    lector.readAsDataURL(archivo);
+  });
+
+export async function subirDocumento(entidad, id, archivo) {
+  const error = errorArchivo(archivo, MAX_BYTES_DEMO);
+  if (error) return { ok: false, error };
+  const lista = documentosGuardados();
+  const doc = {
+    id: lista.reduce((max, d) => Math.max(max, d.id), 0) + 1,
+    entidad, entidadId: id, nombre: archivo.name, tipo: archivo.type || 'application/octet-stream', tamano: archivo.size,
+    subidoPor: sesion.get()?.nombre ?? 'Usuario', creadoEn: ahora(), contenido: await leerComoTexto(archivo),
+  };
+  try {
+    Store.set('documentos', [doc, ...lista]);
+  } catch {
+    return { ok: false, error: 'El navegador no tiene más espacio para guardar documentos en modo demostración.' };
+  }
+  return { ok: true, documento: sinContenido(doc) };
+}
+
+export async function descargarDocumento(doc) {
+  const guardado = documentosGuardados().find((d) => d.id === doc.id);
+  if (!guardado) return { ok: false, error: 'El documento ya no existe.' };
+  guardarBlob(await (await fetch(guardado.contenido)).blob(), guardado.nombre);
+  return { ok: true };
+}
+
+export const eliminarDocumento = async (id) => {
+  Store.set('documentos', documentosGuardados().filter((d) => d.id !== id));
+  return { ok: true };
+};
 
 // ---------- Demo ----------
 

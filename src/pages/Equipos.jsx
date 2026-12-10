@@ -10,8 +10,8 @@ import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, serieDuplicada } from '../services/data';
-import { AREAS, ESTADOS_EQUIPO, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
-import { codigoEquipo, coincide, exportarCSV, fmtFecha } from '../utils/helpers';
+import { AREAS, ESTADOS_EQUIPO, PREDETERMINADOS_TIPO, TIPOS_CON_LINEA, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
+import { codigoEquipo, coincide, exportarCSV, fmtFecha, fmtTelefono, marcaModelo } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
 import BarraFiltros from '../components/ui/BarraFiltros';
@@ -20,8 +20,9 @@ import PieFormulario from '../components/ui/PieFormulario';
 import ListaActividad from '../components/ui/ListaActividad';
 import { useFormulario } from '../hooks/useFormulario';
 import { itemActa, itemOrden, masRecientePrimero } from '../utils/actividad';
+import Documentos from '../components/Documentos';
 
-const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', area: AREAS[0], estado: 'Disponible', fechaIngreso: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', telefono: '', area: AREAS[0], estado: 'Disponible', fechaIngreso: '', obs: '' };
 
 function EquiposContenido({ user }) {
   const { notificar } = useToast();
@@ -32,7 +33,7 @@ function EquiposContenido({ user }) {
   const [filtroEstado, setFiltroEstado] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
 
-  const { form, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
+  const { form, setForm, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [editandoId, setEditandoId] = useState(null);
   const [porEliminar, setPorEliminar] = useState(null);
   const [hojaDeVida, setHojaDeVida] = useState(null);
@@ -43,8 +44,10 @@ function EquiposContenido({ user }) {
     (e) =>
       (!filtroEstado || e.estado === filtroEstado) &&
       (!filtroTipo || e.tipo === filtroTipo) &&
-      coincide(busqueda, codigoEquipo(e.id), e.tipo, e.marca, e.modelo, e.serie, e.area, e.responsable),
+      coincide(busqueda, codigoEquipo(e.id), e.tipo, e.marca, e.modelo, e.serie, e.telefono, e.area, e.responsable),
   );
+
+  const conLinea = form !== null && TIPOS_CON_LINEA.includes(form.tipo);
 
   const abrirNuevo = () => {
     setEditandoId(null);
@@ -56,13 +59,31 @@ function EquiposContenido({ user }) {
     abrir({ ...FORM_VACIO, ...equipo });
   };
 
+  // Al cambiar el tipo se rellenan marca y modelo de los equipos que ya los tienen definidos (impresoras y escáner),
+  // sin pisar lo que el usuario haya escrito a mano.
+  const cambiarTipo = (e) => {
+    const tipo = e.target.value;
+    setForm((f) => {
+      const antes = PREDETERMINADOS_TIPO[f.tipo] ?? {};
+      const ahora = PREDETERMINADOS_TIPO[tipo] ?? {};
+      const campo = (c) => (!f[c].trim() || f[c] === antes[c] ? (ahora[c] ?? '') : f[c]);
+      return { ...f, tipo, marca: campo('marca'), modelo: campo('modelo'), telefono: TIPOS_CON_LINEA.includes(tipo) ? f.telefono : '' };
+    });
+    setErrores((er) => ({ ...er, tipo: undefined, telefono: undefined }));
+  };
+
   const guardar = async (e) => {
     e.preventDefault();
     const nuevos = {};
     if (!form.marca.trim()) nuevos.marca = 'Indica la marca.';
     if (!form.modelo.trim()) nuevos.modelo = 'Indica el modelo.';
-    if (!form.serie.trim()) nuevos.serie = 'El número de serie es obligatorio.';
-    else if (serieDuplicada(form.serie, editandoId)) nuevos.serie = 'Ya existe un equipo con esa serie.';
+    if (!form.serie.trim()) nuevos.serie = 'El serial es obligatorio.';
+    else if (serieDuplicada(form.serie, editandoId)) nuevos.serie = 'Ya existe un equipo con ese serial.';
+    if (conLinea) {
+      const digitos = form.telefono.replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
+      if (!digitos) nuevos.telefono = 'Escribe el número de teléfono.';
+      else if (!/^\d{10}$/.test(digitos)) nuevos.telefono = 'El teléfono debe tener 10 dígitos.';
+    }
     if (Object.keys(nuevos).length) {
       setErrores(nuevos);
       enfocarPrimerError();
@@ -74,6 +95,7 @@ function EquiposContenido({ user }) {
       marca: form.marca.trim(),
       modelo: form.modelo.trim(),
       serie: form.serie.trim(),
+      telefono: conLinea ? form.telefono.replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '') : '',
       area: form.area,
       fechaIngreso: form.fechaIngreso,
       obs: form.obs.trim(),
@@ -106,7 +128,8 @@ function EquiposContenido({ user }) {
         { clave: 'tipo', titulo: 'Tipo' },
         { clave: 'marca', titulo: 'Marca' },
         { clave: 'modelo', titulo: 'Modelo' },
-        { clave: 'serie', titulo: 'Serie' },
+        { clave: 'serie', titulo: 'Serial' },
+        { clave: 'telefono', titulo: 'Teléfono' },
         { clave: 'area', titulo: 'Área' },
         { clave: 'responsable', titulo: 'Responsable' },
         { clave: 'estado', titulo: 'Estado' },
@@ -150,7 +173,7 @@ function EquiposContenido({ user }) {
 
         <TablaDatos
           titulo="Listado de equipos"
-          columnas={['Código', 'Equipo', 'Serie', 'Área', 'Responsable', 'Estado', { texto: 'Acciones', derecha: true }]}
+          columnas={['Código', 'Equipo', 'Serial', 'Área', 'Responsable', 'Estado', { texto: 'Acciones', derecha: true }]}
           datos={visibles}
           total={lista.length}
           unidad="equipos"
@@ -160,7 +183,8 @@ function EquiposContenido({ user }) {
               <Celda className="font-mono text-xs text-ink-soft">{codigoEquipo(e.id)}</Celda>
               <Celda>
                 <p className="font-semibold text-ink">{e.tipo}</p>
-                <p className="text-xs text-ink-soft">{e.marca} {e.modelo}</p>
+                <p className="text-xs text-ink-soft">{marcaModelo(e)}</p>
+                {e.telefono && <p className="text-xs text-ink-soft">Tel. {fmtTelefono(e.telefono)}</p>}
               </Celda>
               <Celda className="font-mono text-xs text-ink-soft">{e.serie}</Celda>
               <Celda className="text-ink-soft">{e.area}</Celda>
@@ -183,11 +207,14 @@ function EquiposContenido({ user }) {
         {form && (
           <form onSubmit={guardar} className="space-y-4" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input as="select" label="Tipo de equipo" value={form.tipo} onChange={cambiar('tipo')} opciones={tiposConExistentes(lista.map((e) => e.tipo))} />
+              <Input as="select" label="Tipo de equipo" value={form.tipo} onChange={cambiarTipo} opciones={tiposConExistentes(lista.map((e) => e.tipo))} />
               <Input as="select" label="Área" value={form.area} onChange={cambiar('area')} opciones={AREAS} />
               <Input label="Marca" value={form.marca} onChange={cambiar('marca')} error={errores.marca} required />
               <Input label="Modelo" value={form.modelo} onChange={cambiar('modelo')} error={errores.modelo} required />
-              <Input label="Número de serie" value={form.serie} onChange={cambiar('serie')} error={errores.serie} required />
+              <Input label="Serial" value={form.serie} onChange={cambiar('serie')} error={errores.serie} required />
+              {conLinea && (
+                <Input label="Número de teléfono" value={form.telefono} onChange={cambiar('telefono')} error={errores.telefono} inputMode="tel" autoComplete="off" placeholder="Ej.: 313 401 0142" required />
+              )}
               <Input label="Fecha de ingreso" type="date" value={form.fechaIngreso} onChange={cambiar('fechaIngreso')} />
               {editandoId && (
                 <>
@@ -209,8 +236,9 @@ function EquiposContenido({ user }) {
           <div className="space-y-6">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
               {[
-                ['Equipo', `${hojaDeVida.tipo} · ${hojaDeVida.marca} ${hojaDeVida.modelo}`],
-                ['Serie', hojaDeVida.serie],
+                ['Equipo', [hojaDeVida.tipo, marcaModelo(hojaDeVida)].filter(Boolean).join(' · ')],
+                ['Serial', hojaDeVida.serie],
+                ...(hojaDeVida.telefono ? [['Teléfono', fmtTelefono(hojaDeVida.telefono)]] : []),
                 ['Área', hojaDeVida.area],
                 ['Responsable', hojaDeVida.responsable || '—'],
                 ['Ingreso', fmtFecha(hojaDeVida.fechaIngreso)],
@@ -232,6 +260,8 @@ function EquiposContenido({ user }) {
               )}
             </dl>
 
+            <Documentos entidad="equipo" id={hojaDeVida.id} />
+
             <section>
               <h3 className="text-sm font-bold uppercase tracking-wider text-brand-700 mb-3">Historial</h3>
               {historial.length === 0 ? (
@@ -247,7 +277,7 @@ function EquiposContenido({ user }) {
       <ConfirmModal
         abierto={porEliminar !== null}
         titulo="Eliminar equipo"
-        mensaje={porEliminar ? `¿Eliminar ${codigoEquipo(porEliminar.id)} (${porEliminar.tipo} ${porEliminar.marca} ${porEliminar.modelo})? Esta acción no se puede deshacer.` : ''}
+        mensaje={porEliminar ? `¿Eliminar ${codigoEquipo(porEliminar.id)} (${porEliminar.tipo} ${marcaModelo(porEliminar)})? También se borran sus documentos cargados. Esta acción no se puede deshacer.` : ''}
         textoConfirmar="Eliminar"
         onConfirmar={confirmarEliminar}
         onCancelar={() => setPorEliminar(null)}

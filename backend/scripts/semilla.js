@@ -13,7 +13,7 @@ export async function sembrar({ clave = process.env.ADMIN_CLAVE_INICIAL ?? 'admi
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
-    await cliente.query('TRUNCATE bitacora, firmas_historial, enlaces_firma, ordenes, actas, equipos, usuarios RESTART IDENTITY CASCADE');
+    await cliente.query('TRUNCATE bitacora, documentos, firmas_historial, enlaces_firma, ordenes, actas, equipos, usuarios RESTART IDENTITY CASCADE');
     const hash = await bcrypt.hash(clave, 12);
     await cliente.query(
       "INSERT INTO usuarios (nombre, usuario, cedula, cargo, clave_hash, rol) VALUES ('Duvan Acosta', 'admin', '1000000000', 'Administrador de sistemas', $1, 'superadmin')", [hash]);
@@ -28,6 +28,10 @@ export async function sembrar({ clave = process.env.ADMIN_CLAVE_INICIAL ?? 'admi
       ('Otro',       'TP-Link',        'TL-SG1024',      'TP-SG1024-7710', 'Sistemas',       '',               'En mantenimiento', '2024-05-30', 'Switch del cuarto de comunicaciones.'),
       ('Tablet',             'Samsung',        'Galaxy Tab A9',  'SM-TABA9-4417',  'Calderas',       '',               'Disponible',       '2025-09-02', 'Para registro de rondas.'),
       ('Impresora',          'HP',             'LaserJet 1020',  'HP-LJ1020-0042', 'Almacén',        '',               'Dado de baja',     '2019-01-15', 'Dada de baja por obsolescencia.')`);
+
+    // Teléfono y tablet llevan número de línea (es obligatorio para esos tipos).
+    await cliente.query("UPDATE equipos SET telefono = '3105550142' WHERE serie = 'MT-DEP450-3302'");
+    await cliente.query("UPDATE equipos SET telefono = '3105550187' WHERE serie = 'SM-TABA9-4417'");
 
     await cliente.query(`
       INSERT INTO actas (tipo, colaborador, cedula, area, cargo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico, fecha, estado_firma, fecha_firma, fecha_verificacion, verificada_por, verificada_por_nombre) VALUES

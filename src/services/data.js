@@ -11,4 +11,5 @@ export const {
   equipos, actas, ordenes, serieDuplicada, historialEquipo, guardarEquipo, eliminarEquipo,
   registrarActa, eliminarActa, detalleActa, generarEnlaceFirma, guardarContacto, estadoEnlace, abrirConCedula, firmarConToken,
   verificarFirma, rechazarFirma, registrarOrden, editarOrden, cambiarEstadoOrden, eliminarOrden, restablecerDemo, cargarDatos,
+  listarDocumentos, subirDocumento, descargarDocumento, eliminarDocumento,
 } = m;

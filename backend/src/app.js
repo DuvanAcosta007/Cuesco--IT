@@ -10,6 +10,7 @@ import { rutasAuth } from './rutas/auth.js';
 import { rutasEquipos } from './rutas/equipos.js';
 import { rutasActas } from './rutas/actas.js';
 import { rutasOrdenes } from './rutas/ordenes.js';
+import { rutasDocumentos } from './rutas/documentos.js';
 import { rutasFirma } from './rutas/firma.js';
 import { rutasBitacora, rutasUsuarios } from './rutas/usuarios.js';
 
@@ -41,6 +42,7 @@ export function crearApp({ limitar = true } = {}) {
   app.use('/api/equipos', rutasEquipos);
   app.use('/api/actas', rutasActas);
   app.use('/api/ordenes', rutasOrdenes);
+  app.use('/api/documentos', rutasDocumentos);
   app.use('/api/usuarios', rutasUsuarios);
   app.use('/api/bitacora', rutasBitacora);
 

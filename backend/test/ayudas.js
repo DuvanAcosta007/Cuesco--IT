@@ -28,9 +28,22 @@ export async function iniciar({ limitar = false, preparar = true } = {}) {
     });
     return { estado: r.status, cuerpo: await r.json().catch(() => null) };
   };
+  // Sube un archivo como lo hace la página: el cuerpo es el archivo y el nombre va en una cabecera.
+  const subir = async (ruta, nombre, contenido, token, tipo = 'application/octet-stream') => {
+    const r = await fetch(base + ruta, {
+      method: 'POST',
+      headers: { 'content-type': tipo, 'x-nombre-archivo': encodeURIComponent(nombre), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: contenido,
+    });
+    return { estado: r.status, cuerpo: await r.json().catch(() => null) };
+  };
+  const bajar = async (ruta, token) => {
+    const r = await fetch(base + ruta, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+    return { estado: r.status, cabeceras: r.headers, contenido: Buffer.from(await r.arrayBuffer()) };
+  };
   const login = async (identificador = 'admin', clave = 'admin123') => (await api('POST', '/auth/login', { identificador, clave })).cuerpo?.token;
   const cerrar = async ({ cerrarBase = true } = {}) => { servidor.closeAllConnections?.(); await new Promise((ok) => servidor.close(ok)); if (cerrarBase) await pool.end(); };
-  return { api, login, cerrar };
+  return { api, subir, bajar, login, cerrar };
 }
 
 // PNG de 1x1 píxel (una "firma" válida para las pruebas).

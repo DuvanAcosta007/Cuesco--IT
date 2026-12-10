@@ -62,6 +62,8 @@ erDiagram
   usuarios ||--o{ ordenes : "registra (técnico)"
   equipos  ||--o{ actas : "tiene"
   equipos  ||--o{ ordenes : "tiene"
+  equipos  ||--o{ documentos : "adjunta"
+  actas    ||--o{ documentos : "adjunta"
   actas    ||--o{ enlaces_firma : "se firma por"
   actas    ||--o{ firmas_historial : "guarda cada firma"
   usuarios ||--o{ bitacora : "deja rastro"
@@ -70,10 +72,11 @@ erDiagram
 | Tabla | Contenido |
 | --- | --- |
 | `usuarios` | Personal de IT. Contraseña con **bcrypt** (nunca en texto). Todos son administradores. |
-| `equipos` | Inventario. Número de serie **único** (sin importar mayúsculas ni espacios). Estados: Disponible, Asignado, En mantenimiento, Dado de baja. |
+| `equipos` | Inventario. **Serial** único (sin importar mayúsculas ni espacios); `telefono` obligatorio solo en Teléfono y Tablet. Estados: Disponible, Asignado, En mantenimiento, Dado de baja. |
 | `actas` | Entrega / devolución / préstamo. Guarda una copia de los datos del equipo al momento del acta, y la firma con su evidencia (origen, huella SHA-256, dispositivo, IP, fecha). |
 | `enlaces_firma` | Un enlace por acta: solo se guarda el **hash** del token, intentos de cédula, bloqueo y vencimiento. |
 | `firmas_historial` | Todas las firmas recibidas y cómo se resolvieron (verificada / rechazada y por qué). |
+| `documentos` | Archivos adjuntos (PDF, PNG/JPG, Word, Excel; máx. **5 MB** y 30 por equipo o acta) guardados en la propia base de datos (`BYTEA`), así van en las copias de seguridad. Se comprueba la extensión **y** el contenido real del archivo. |
 | `ordenes` | Mantenimientos preventivos/correctivos: Abierta → En proceso → Cerrada. |
 | `bitacora` | Registro de auditoría: quién hizo qué, cuándo y desde qué IP. |
 
@@ -101,6 +104,7 @@ Todos bajo `/api`. Los de IT exigen `Authorization: Bearer <token>`.
 | `GET/POST /actas` · `GET/DELETE /actas/:id` | Actas (el detalle trae la imagen de la firma). |
 | `PATCH /actas/:id/contacto` · `POST /actas/:id/enlace` | Celular/correo del colaborador y enlace de firma. |
 | `POST /actas/:id/verificar` · `POST /actas/:id/rechazar` | Decisión de IT sobre la firma. |
+| `GET/POST /documentos/equipo/:id` · `GET/POST /documentos/acta/:id` · `GET/DELETE /documentos/:id` | Documentos adjuntos: el cuerpo del `POST` es el archivo (`Content-Type: application/octet-stream`) y el nombre va en la cabecera `X-Nombre-Archivo`. |
 | `GET/POST /ordenes` · `PUT/DELETE /ordenes/:id` · `PATCH /ordenes/:id/estado` | Mantenimientos. |
 | `GET /usuarios` · `PATCH /usuarios/:id/activo` · `GET /bitacora` | Administración y auditoría. |
 | `GET /firma/:token` · `POST /firma/:token/abrir` · `POST /firma/:token/firmar` | **Públicas**: las usa el colaborador. |
@@ -154,4 +158,4 @@ cd backend
 npm run datos:limpiar -- --confirmar
 ```
 
-Borra todos los equipos, actas, firmas y órdenes de mantenimiento, y los códigos vuelven a empezar desde 1. **Los usuarios se conservan** (no pierdes tu acceso). Añade `--bitacora` para borrar también la bitácora de auditoría. Es irreversible: úsalo una sola vez, antes de cargar datos reales.
+Borra todos los equipos, actas, firmas, documentos y órdenes de mantenimiento, y los códigos vuelven a empezar desde 1. **Los usuarios se conservan** (no pierdes tu acceso). Añade `--bitacora` para borrar también la bitácora de auditoría. Es irreversible: úsalo una sola vez, antes de cargar datos reales.

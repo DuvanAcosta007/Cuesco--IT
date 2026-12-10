@@ -1,16 +1,31 @@
 export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
 
+// Equipos que maneja la planta. Los tres últimos de impresión traen marca y modelo ya definidos.
 export const TIPOS_EQUIPO = [
   'PC de mesa',
   'Laptop',
   'Mouse',
   'Teclado',
   'Monitor',
-  'UPS',
-  'Impresora',
   'Cargador de laptop',
+  'UPS',
   'Base refrigerante',
+  'Impresora Kyocera',
+  'Impresora Epson L3210',
+  'Escáner Epson DS-790WN',
+  'Tablet',
+  'Teléfono',
 ];
+
+// Estos tipos llevan línea telefónica: piden el número de teléfono (obligatorio).
+export const TIPOS_CON_LINEA = ['Teléfono', 'Tablet'];
+
+// Marca y modelo que se rellenan solos al elegir el tipo (se pueden corregir).
+export const PREDETERMINADOS_TIPO = {
+  'Impresora Kyocera': { marca: 'Kyocera' },
+  'Impresora Epson L3210': { marca: 'Epson', modelo: 'L3210' },
+  'Escáner Epson DS-790WN': { marca: 'Epson', modelo: 'DS-790WN' },
+};
 
 // Lista de tipos para formularios y filtros: la oficial más los que ya existan en el inventario (datos antiguos).
 export const tiposConExistentes = (existentes = []) => [...TIPOS_EQUIPO, ...[...new Set(existentes)].filter((t) => t && !TIPOS_EQUIPO.includes(t)).sort()];

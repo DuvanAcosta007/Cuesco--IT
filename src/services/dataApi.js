@@ -1,7 +1,8 @@
 // Capa de datos conectada al backend (PostgreSQL). Tiene las mismas funciones que dataLocal.js:
 // las lecturas salen de una copia en memoria (rápidas, para que cambiar de vista sea instantáneo)
 // y cada escritura va al servidor y luego vuelve a cargar esa copia.
-import { DELETE, GET, PATCH, POST, PUT } from './api';
+import { bajarArchivo, DELETE, GET, PATCH, POST, PUT, subirArchivo } from './api';
+import { guardarBlob } from '../utils/documentos';
 
 let cache = { equipos: [], actas: [], ordenes: [] };
 
@@ -107,6 +108,31 @@ export async function registrarOrden(datos) {
 export const editarOrden = (id, datos) => escribir(PUT(`/ordenes/${id}`, { tipo: datos.tipo, desc: datos.desc }));
 export const cambiarEstadoOrden = (id, estado) => escribir(PATCH(`/ordenes/${id}/estado`, { estado }));
 export const eliminarOrden = (id) => escribir(DELETE(`/ordenes/${id}`));
+
+// ---------- Documentos adjuntos (equipos y actas) ----------
+// Se guardan en la base de datos; la lista trae solo los datos del archivo, el contenido se pide al descargar.
+
+export async function listarDocumentos(entidad, id) {
+  const r = await GET(`/documentos/${entidad}/${id}`);
+  return r.ok ? { ok: true, documentos: r.datos } : { ok: false, error: r.error };
+}
+
+export async function subirDocumento(entidad, id, archivo) {
+  const r = await subirArchivo(`/documentos/${entidad}/${id}`, archivo);
+  return r.ok ? { ok: true, documento: r.datos } : { ok: false, error: r.error };
+}
+
+export async function descargarDocumento(doc) {
+  const r = await bajarArchivo(`/documentos/${doc.id}`);
+  if (!r.ok) return r;
+  guardarBlob(r.blob, doc.nombre);
+  return { ok: true };
+}
+
+export async function eliminarDocumento(id) {
+  const r = await DELETE(`/documentos/${id}`);
+  return r.ok ? { ok: true } : { ok: false, error: r.error };
+}
 
 // ---------- Demo ----------
 

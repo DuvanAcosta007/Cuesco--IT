@@ -6,7 +6,7 @@ export const modeloUsuario = (u) => ({ id: u.id, nombre: u.nombre, usuario: u.us
 
 export const modeloEquipo = (e) => ({
   id: e.id, tipo: e.tipo, marca: e.marca, modelo: e.modelo, serie: e.serie, area: e.area, responsable: e.responsable,
-  estado: e.estado, fechaIngreso: e.fecha_ingreso, obs: e.obs,
+  estado: e.estado, fechaIngreso: e.fecha_ingreso, obs: e.obs, telefono: e.telefono,
 });
 
 // "conFirma" incluye la imagen de la firma (pesada): solo se pide en el detalle del acta.
@@ -29,3 +29,8 @@ export const modeloOrden = (o) => ({
 });
 
 export const modeloBitacora = (b) => ({ id: Number(b.id), usuario: b.usuario, accion: b.accion, entidad: b.entidad, entidadId: b.entidad_id, detalle: b.detalle, fecha: iso(b.creado_en) });
+
+export const modeloDocumento = (d) => ({
+  id: d.id, entidad: d.equipo_id ? 'equipo' : 'acta', entidadId: d.equipo_id ?? d.acta_id, nombre: d.nombre, tipo: d.tipo_mime,
+  tamano: d.tamano, subidoPor: d.subido_por, creadoEn: iso(d.creado_en),
+});

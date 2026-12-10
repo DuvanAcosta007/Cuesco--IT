@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 // Campo de formulario reutilizable: input, select o textarea con etiqueta y mensaje de error.
 //   <Input label="Nombre" value={v} onChange={...} error="Obligatorio" />
@@ -18,12 +18,19 @@ function listaDeOpciones(opciones, todos) {
   );
 }
 
-export default function Input({ label, error, ayuda, as: Etiqueta = 'input', className = '', id, opciones, todos, children, ...props }) {
+export default function Input({ label, error, ayuda, as: Etiqueta = 'input', className = '', id, opciones, todos, children, value, ...props }) {
   const idAuto = useId();
   const idCampo = id ?? idAuto;
   const idError = `${idCampo}-error`;
   const esClave = props.type === 'password';
   const [ver, setVer] = useState(false);
+
+  // En las contraseñas el valor NO se pasa como atributo: React copiaría lo escrito al HTML (atributo value) y se vería
+  // al inspeccionar la página. Se asigna como propiedad del campo, que no aparece en el HTML.
+  const campo = useRef(null);
+  useEffect(() => {
+    if (esClave && campo.current && campo.current.value !== String(value ?? '')) campo.current.value = String(value ?? '');
+  }, [esClave, value]);
 
   return (
     <div className={className}>
@@ -35,6 +42,8 @@ export default function Input({ label, error, ayuda, as: Etiqueta = 'input', cla
       <div className={esClave ? 'relative' : undefined}>
       <Etiqueta
         id={idCampo}
+        ref={esClave ? campo : undefined}
+        {...(esClave ? {} : { value })}
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={[error && idError, ayuda && `${idCampo}-ayuda`].filter(Boolean).join(' ') || undefined}
         className={`w-full bg-surface border rounded-lg px-3.5 py-2.5 text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 read-only:bg-page read-only:text-ink-soft read-only:cursor-not-allowed ${

@@ -1,11 +1,6 @@
 import Logo from './Logo';
+import { modulosDe } from '../utils/navegacion';
 
-const MODULOS = [
-  { ruta: 'dashboard', texto: 'Dashboard' },
-  { ruta: 'equipos', texto: 'Equipos' },
-  { ruta: 'actas', texto: 'Actas' },
-  { ruta: 'mantenimientos', texto: 'Mantenimientos' },
-];
 
 // Pie de página único de toda la aplicación.
 export default function Footer({ user, onNavigate }) {
@@ -23,9 +18,9 @@ export default function Footer({ user, onNavigate }) {
           <h2 className="text-xs font-bold uppercase tracking-wider text-accent-400 mb-3">Módulos</h2>
           {user ? (
             <ul className="space-y-2 text-sm">
-              {MODULOS.map((m) => (
+              {modulosDe(user).map((m) => (
                 <li key={m.ruta}>
-                  <button type="button" onClick={() => onNavigate(m.ruta)} className="text-brand-100 hover:text-white hover:underline">
+                  <button type="button" onClick={() => onNavigate(m.ruta)} className="text-brand-100 hover:text-white hover:underline py-1 pointer-coarse:py-2.5">
                     {m.texto}
                   </button>
                 </li>

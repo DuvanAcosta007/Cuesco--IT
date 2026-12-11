@@ -1,10 +1,21 @@
 import { codigoActa, esc, fmt } from './helpers';
+import { estadoFirma } from './firma';
 
 // Abre una ventana con el acta lista para imprimir o guardar como PDF.
 // Devuelve false si el navegador bloqueó la ventana emergente.
-export function imprimirActa(acta) {
+// "fuente" puede ser el acta o una promesa que la entregue (con la firma): la ventana se abre ya, dentro del clic.
+export function imprimirActa(fuente) {
   const ventana = window.open('', '_blank', 'width=820,height=980');
   if (!ventana) return false;
+  Promise.resolve(fuente).then((acta) => escribir(ventana, acta)).catch(() => ventana.close());
+  return true;
+}
+
+function escribir(ventana, acta) {
+  // La firma digital solo se imprime cuando IT la verificó.
+  const conFirma = estadoFirma(acta) === 'verificada' && acta.firma;
+  const firma = conFirma ? `<img src="${acta.firma}" alt="Firma" style="max-height:70px;max-width:100%;display:block;margin:-76px auto 6px">` : '';
+  const verificada = conFirma ? `<br><span style="font-size:10px;color:#64748b">Firma verificada por ${esc(acta.verificadaPor)} el ${esc(fmt(acta.fechaVerificacion))}</span>` : '';
 
   const fila = (k, v) => `<tr><th>${esc(k)}</th><td>${esc(v) || '—'}</td></tr>`;
 
@@ -24,13 +35,14 @@ export function imprimirActa(acta) {
 <h2>1. Datos del colaborador</h2>
 <table>${fila('Nombre', acta.colaborador)}${fila('Cédula', acta.cedula)}${fila('Área', acta.area)}${fila('Cargo', acta.cargo)}</table>
 <h2>2. Datos del equipo</h2>
-<table>${fila('Dispositivo', acta.dispositivo)}${fila('Marca y modelo', acta.modelo)}${fila('Número de serie', acta.serie)}</table>
-<h2>3. Observaciones y estado del equipo</h2>
+<table>${fila('Dispositivo', acta.dispositivo)}${fila('Marca y modelo', acta.modelo)}${fila('Serial', acta.serie)}</table>
+${acta.accesorios?.length ? `<h2>3. Accesorios incluidos con el equipo</h2>
+<table>${acta.accesorios.map((a) => fila(a.tipo, `${a.modelo} · Serial ${a.serie}`)).join('')}</table>
+<h2>4. Observaciones y estado del equipo</h2>` : '<h2>3. Observaciones y estado del equipo</h2>'}
 <table><tr><td style="height:70px">${esc(acta.obs) || 'Sin observaciones.'}</td></tr></table>
-<div class="firmas"><div>Técnico responsable<br><strong>${esc(acta.tecnico)}</strong></div><div>Colaborador<br><strong>${esc(acta.colaborador)}</strong></div></div>
+<div class="firmas"><div>Técnico responsable<br><strong>${esc(acta.tecnico)}</strong></div><div>${firma}Colaborador<br><strong>${esc(acta.colaborador)}</strong>${verificada}</div></div>
 <p class="nota">El colaborador declara recibir/devolver el equipo descrito en el estado indicado y se compromete a su cuidado y uso exclusivo para fines laborales.</p>
 <script>window.onload=function(){window.focus();window.print();}</script>
 </body></html>`);
   ventana.document.close();
-  return true;
 }

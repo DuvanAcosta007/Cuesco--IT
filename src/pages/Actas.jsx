@@ -1,110 +1,158 @@
 import { useState } from 'react';
+import { esAdministrador } from '../services/usuarios';
+import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
-import Card from '../components/ui/Card';
 import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ConfirmModal from '../components/ui/ConfirmModal';
-import { actas, equipos, firmarActa, registrarActa } from '../services/data';
-import { AREAS, TIPOS_ACTA, TONO_TIPO_ACTA } from '../utils/constants';
-import { codigoActa, codigoEquipo, coincide, exportarCSV, fmt } from '../utils/helpers';
+import { actas, detalleActa, eliminarActa, equipos, registrarActa } from '../services/data';
+import AdjuntosNuevos from '../components/AdjuntosNuevos';
+import { subirAdjuntos } from '../utils/adjuntos';
+import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
+import ModalEnviarFirma from '../components/ModalEnviarFirma';
+import ModalVerificarFirma from '../components/ModalVerificarFirma';
+import { ACCESORIOS_POR_TIPO, AREAS, TIPOS_ACTA, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
+import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
 import { useToast } from '../hooks/useToast';
+import ConCarga from '../components/ui/ConCarga';
+import BarraFiltros from '../components/ui/BarraFiltros';
+import TablaDatos, { Celda } from '../components/ui/TablaDatos';
+import PieFormulario from '../components/ui/PieFormulario';
+import SelectorEquipo from '../components/SelectorEquipo';
+import Documentos from '../components/Documentos';
+import { useFormulario } from '../hooks/useFormulario';
 
-const FORM_VACIO = { tipo: TIPOS_ACTA[0], equipoId: '', colaborador: '', cedula: '', area: AREAS[0], cargo: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', accesorios: {}, equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
 
-export default function Actas({ user, onNavigate }) {
+function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
-  const esAdmin = user.rol === 'admin';
+  const esAdmin = esAdministrador(user);
 
   const [lista, setLista] = useState(() => actas.listar());
   const [busqueda, setBusqueda] = useState('');
   const [filtroTipo, setFiltroTipo] = useState('');
-  const [filtroFirma, setFiltroFirma] = useState('');
+  const [filtroFirma, setFiltroFirma] = useState(() => {
+    // Viene del Dashboard (tarjeta «Actas por firmar»): se usa una sola vez.
+    try {
+      const f = sessionStorage.getItem('filtro-firma-actas') || '';
+      sessionStorage.removeItem('filtro-firma-actas');
+      return f;
+    } catch {
+      return '';
+    }
+  });
 
-  const [form, setForm] = useState(null);
-  const [errores, setErrores] = useState({});
+  const { form, setForm, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [porEliminar, setPorEliminar] = useState(null);
+  const [paraEnviar, setParaEnviar] = useState(null);
+  const [paraRevisar, setParaRevisar] = useState(null);
+  const [conDocumentos, setConDocumentos] = useState(null);
+  const [adjuntos, setAdjuntos] = useState([]); // documentos que se cargan junto con el acta nueva
 
   const refrescar = () => setLista(actas.listar());
 
   const visibles = lista.filter(
     (a) =>
       (!filtroTipo || a.tipo === filtroTipo) &&
-      (!filtroFirma || (filtroFirma === 'firmada') === Boolean(a.firmada)) &&
+      (!filtroFirma || estadoFirma(a) === filtroFirma) &&
       coincide(busqueda, codigoActa(a.id), a.colaborador, a.cedula, a.serie, a.dispositivo, a.modelo),
   );
 
   // Entrega y préstamo salen de los equipos disponibles; la devolución, de los asignados.
   const equiposElegibles = form
-    ? equipos.listar().filter((e) => e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible'))
+    ? equipos.listar().filter((e) => e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible') && (!form.tipoEquipo || e.tipo === form.tipoEquipo))
     : [];
 
+  // Accesorios según el equipo principal (por el tipo elegido o por el equipo seleccionado): PC de mesa → teclado y mouse;
+  // laptop → monitor, teclado, mouse y base refrigerante. Cada uno se elige del inventario y es opcional.
+  const equipoPrincipal = form?.equipoId ? equipos.obtener(Number(form.equipoId)) : null;
+  const tipoPrincipal = equipoPrincipal?.tipo ?? form?.tipoEquipo ?? '';
+  const tiposAccesorio = ACCESORIOS_POR_TIPO[tipoPrincipal] ?? [];
+  const opcionesAccesorio = (tipo) =>
+    equipos.listar().filter(
+      (e) =>
+        e.tipo === tipo &&
+        e.estado === (form.tipo === 'Devolución' ? 'Asignado' : 'Disponible') &&
+        // en una devolución solo los que tiene la misma persona que el equipo principal
+        (form.tipo !== 'Devolución' || !equipoPrincipal || e.responsable === equipoPrincipal.responsable),
+    );
+
   const abrirNueva = () => {
-    setErrores({});
-    setForm(FORM_VACIO);
+    setAdjuntos([]);
+    abrir(FORM_VACIO);
   };
 
-  const cambiar = (campo) => (e) => {
-    setForm({ ...form, [campo]: e.target.value });
-    setErrores({ ...errores, [campo]: undefined });
+  const cambiarTipoEquipo = (e) => {
+    setForm((f) => ({ ...f, tipoEquipo: e.target.value, equipoId: '', accesorios: {} }));
+    setErrores((er) => ({ ...er, equipoId: undefined }));
   };
 
   const cambiarTipo = (e) => {
-    setForm({ ...form, tipo: e.target.value, equipoId: '', colaborador: '' });
+    setForm((f) => ({ ...f, tipo: e.target.value, equipoId: '', colaborador: '', accesorios: {} }));
     setErrores({});
   };
 
   const elegirEquipo = (e) => {
     const equipoId = e.target.value;
     const equipo = equipos.obtener(Number(equipoId));
-    setForm({
-      ...form,
+    setForm((f) => ({
+      ...f,
       equipoId,
+      accesorios: equipo?.tipo === equipos.obtener(Number(f.equipoId))?.tipo ? f.accesorios : {},
       // En una devolución el colaborador es quien tiene el equipo asignado.
-      colaborador: form.tipo === 'Devolución' && equipo ? equipo.responsable : form.colaborador,
-    });
-    setErrores({ ...errores, equipoId: undefined });
+      colaborador: f.tipo === 'Devolución' && equipo ? equipo.responsable : f.colaborador,
+    }));
+    setErrores((er) => ({ ...er, equipoId: undefined }));
   };
 
-  const guardar = (e) => {
+  const guardar = async (e) => {
     e.preventDefault();
     const nuevos = {};
     if (!form.equipoId) nuevos.equipoId = 'Selecciona un equipo.';
     if (form.colaborador.trim().length < 3) nuevos.colaborador = 'Escribe el nombre completo.';
     if (!/^\d{5,12}$/.test(form.cedula.trim())) nuevos.cedula = 'La cédula debe tener entre 5 y 12 dígitos.';
+    if (!form.area) nuevos.area = 'Selecciona el área o dependencia.';
     if (!form.cargo.trim()) nuevos.cargo = 'Indica el cargo.';
+    if (form.celular.trim() && !/^\d{10}$/.test(form.celular.replace(/\D/g, ''))) nuevos.celular = 'El celular debe tener 10 dígitos.';
+    if (form.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.correo.trim())) nuevos.correo = 'El correo no es válido.';
     if (Object.keys(nuevos).length) {
       setErrores(nuevos);
+      enfocarPrimerError();
       return;
     }
 
-    const res = registrarActa({ ...form, equipoId: Number(form.equipoId) }, user);
+    const accesorios = tiposAccesorio.map((t) => form.accesorios[t]).filter(Boolean).map(Number);
+    const res = await registrarActa({ ...form, equipoId: Number(form.equipoId), accesorios }, user);
     if (!res.ok) {
-      notificar(res.error, 'error');
+      if (res.campo && res.campo in nuevos) setErrores({ [res.campo]: res.error });
+      else notificar(res.error, 'error');
       return;
     }
-    notificar(`Acta ${codigoActa(res.acta.id)} guardada. Queda pendiente de firma.`, 'exito');
-    setForm(null);
+    // Los documentos elegidos se suben al acta ya creada.
+    const docs = await subirAdjuntos('acta', res.acta.id, adjuntos, notificar);
+    setAdjuntos([]);
+    notificar(`Acta ${codigoActa(res.acta.id)} guardada${docs ? ` con ${docs} ${docs === 1 ? 'documento' : 'documentos'}` : ''}. Pulsa "Enviar a firmar" para mandársela al colaborador.`, 'exito');
+    cerrar();
     refrescar();
   };
 
-  const firmar = (acta) => {
-    firmarActa(acta.id);
-    notificar(`Acta ${codigoActa(acta.id)} marcada como firmada.`, 'exito');
-    refrescar();
-  };
-
+  // La ventana se abre en el momento del clic (si no, el navegador la bloquea) y se llena cuando llega el detalle con la firma.
   const imprimir = (acta) => {
-    if (!imprimirActa(acta)) notificar('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio.', 'error');
+    if (!imprimirActa(acta.tieneFirma ? detalleActa(acta.id) : acta)) notificar('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio.', 'error');
   };
 
-  const confirmarEliminar = () => {
-    actas.eliminar(porEliminar.id);
-    notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
+  // La lista no trae la imagen de la firma (pesa): se pide el detalle al abrir la revisión.
+  const revisar = async (a) => setParaRevisar(await detalleActa(a.id));
+
+  const confirmarEliminar = async () => {
+    const res = await eliminarActa(porEliminar.id);
     setPorEliminar(null);
+    if (!res.ok) notificar(res.error, 'error');
+    else notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
     refrescar();
   };
 
@@ -125,112 +173,130 @@ export default function Actas({ user, onNavigate }) {
         { clave: 'tecnico', titulo: 'Técnico' },
         { clave: 'estadoFirma', titulo: 'Firma' },
       ],
-      visibles.map((a) => ({ ...a, numero: codigoActa(a.id), fechaTxt: fmt(a.fecha), estadoFirma: a.firmada ? 'Firmada' : 'Pendiente' })),
+      visibles.map((a) => ({ ...a, numero: codigoActa(a.id), fechaTxt: fmt(a.fecha), estadoFirma: ESTADOS_FIRMA[estadoFirma(a)].texto })),
     );
 
   return (
     <>
       <Page>
         <PageHeader titulo="Actas de equipos" descripcion="Entrega, devolución o préstamo temporal de equipos en planta.">
-          <Button onClick={abrirNueva}>+ Nueva acta</Button>
-          <Button variante="secundario" onClick={exportar} disabled={!visibles.length}>
+          <Button variante="acento" onClick={abrirNueva}>+ Nueva acta</Button>
+          <Button variante="claro" onClick={exportar} disabled={!visibles.length}>
             Exportar CSV
           </Button>
         </PageHeader>
 
-        <Card className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5">
-          <Input label="Buscar" type="search" placeholder="N.º de acta, colaborador, cédula, serie…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-          <Input as="select" label="Tipo" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
-            <option value="">Todos</option>
-            {TIPOS_ACTA.map((t) => <option key={t}>{t}</option>)}
-          </Input>
-          <Input as="select" label="Firma" value={filtroFirma} onChange={(e) => setFiltroFirma(e.target.value)}>
-            <option value="">Todas</option>
-            <option value="pendiente">Pendientes de firma</option>
-            <option value="firmada">Firmadas</option>
-          </Input>
-        </Card>
+        <BarraFiltros
+          busqueda={busqueda}
+          onBusqueda={setBusqueda}
+          placeholder="N.º de acta, colaborador, cédula, serie…"
+          filtros={[
+            { etiqueta: 'Tipo', valor: filtroTipo, onCambiar: setFiltroTipo, opciones: TIPOS_ACTA },
+            {
+              etiqueta: 'Firma',
+              valor: filtroFirma,
+              onCambiar: setFiltroFirma,
+              todos: 'Todas',
+              opciones: [
+                { valor: 'pendiente', texto: 'Pendientes de firma' },
+                { valor: 'por_verificar', texto: 'Por verificar' },
+                { valor: 'verificada', texto: 'Firmadas' },
+                { valor: 'rechazada', texto: 'Rechazadas' },
+              ],
+            },
+          ]}
+        />
 
-        <Card className="p-0 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <caption className="sr-only">Historial de actas</caption>
-              <thead className="bg-page text-xs uppercase tracking-wider text-ink-soft">
-                <tr>
-                  <th scope="col" className="px-4 py-3">Acta</th>
-                  <th scope="col" className="px-4 py-3">Tipo</th>
-                  <th scope="col" className="px-4 py-3">Colaborador</th>
-                  <th scope="col" className="px-4 py-3">Equipo</th>
-                  <th scope="col" className="px-4 py-3">Técnico</th>
-                  <th scope="col" className="px-4 py-3">Firma</th>
-                  <th scope="col" className="px-4 py-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {visibles.map((a) => (
-                  <tr key={a.id} className="hover:bg-page">
-                    <td className="px-4 py-3">
-                      <p className="font-mono text-xs text-ink">{codigoActa(a.id)}</p>
-                      <p className="text-xs text-ink-muted">{fmt(a.fecha)}</p>
-                    </td>
-                    <td className="px-4 py-3"><Badge tono={TONO_TIPO_ACTA[a.tipo]}>{a.tipo}</Badge></td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-ink">{a.colaborador}</p>
-                      <p className="text-xs text-ink-soft">CC {a.cedula} · {a.area}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="text-ink">{a.dispositivo} {a.modelo}</p>
-                      <p className="text-xs font-mono text-ink-muted">{a.serie}</p>
-                    </td>
-                    <td className="px-4 py-3 text-ink-soft">{a.tecnico}</td>
-                    <td className="px-4 py-3">
-                      <Badge tono={a.firmada ? 'verde' : 'ambar'}>{a.firmada ? 'Firmada' : 'Pendiente'}</Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2">
-                        {!a.firmada && <Button tamano="sm" onClick={() => firmar(a)}>Marcar firmada</Button>}
-                        <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
-                        {esAdmin && <Button variante="peligro" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {visibles.length === 0 && (
-            <p className="p-8 text-center text-sm text-ink-soft">
-              {lista.length === 0 ? 'Aún no hay actas registradas.' : 'Ninguna acta coincide con la búsqueda.'}
-            </p>
+        <TablaDatos
+          titulo="Historial de actas"
+          columnas={['Acta', 'Tipo', 'Colaborador', 'Equipo', 'Técnico', 'Firma', { texto: 'Acciones', derecha: true }]}
+          datos={visibles}
+          total={lista.length}
+          unidad="actas"
+          vacio={lista.length === 0 ? 'Aún no hay actas registradas.' : 'Ninguna acta coincide con la búsqueda.'}
+          renderFila={(a) => (
+            <>
+              <Celda>
+                <p className="font-mono text-xs text-ink">{codigoActa(a.id)}</p>
+                <p className="text-xs text-ink-muted">{fmt(a.fecha)}</p>
+              </Celda>
+              <Celda><Badge tono={TONO_TIPO_ACTA[a.tipo]}>{a.tipo}</Badge></Celda>
+              <Celda>
+                <p className="font-semibold text-ink">{a.colaborador}</p>
+                <p className="text-xs text-ink-soft">CC {a.cedula} · {a.area}</p>
+              </Celda>
+              <Celda>
+                <p className="text-ink">{a.dispositivo} {a.modelo}</p>
+                <p className="text-xs font-mono text-ink-muted">{a.serie}</p>
+                {a.accesorios?.length > 0 && <p className="text-xs text-ink-soft">+ {a.accesorios.map((x) => x.tipo).join(', ')}</p>}
+              </Celda>
+              <Celda className="text-ink-soft">{a.tecnico}</Celda>
+              <Celda>
+                <Badge tono={ESTADOS_FIRMA[estadoFirma(a)].tono}>{ESTADOS_FIRMA[estadoFirma(a)].texto}</Badge>
+                {a.bloqueado && ['pendiente', 'rechazada'].includes(estadoFirma(a)) && <p className="text-xs text-danger-700 mt-1 max-w-48">Enlace bloqueado por cédula incorrecta. Envía uno nuevo.</p>}
+                {estadoFirma(a) === 'rechazada' && a.motivoRechazo && <p className="text-xs text-danger-700 mt-1 max-w-48">{a.motivoRechazo}</p>}
+              </Celda>
+              <Celda>
+                <div className="flex justify-end gap-2">
+                  {['pendiente', 'rechazada'].includes(estadoFirma(a)) && <Button tamano="sm" onClick={() => setParaEnviar(a)}>Enviar a firmar</Button>}
+                  {estadoFirma(a) === 'por_verificar' && <Button tamano="sm" onClick={() => revisar(a)}>Revisar firma</Button>}
+                  {estadoFirma(a) === 'verificada' && (a.firma || a.tieneFirma) && <Button variante="secundario" tamano="sm" onClick={() => revisar(a)}>Ver firma</Button>}
+                  <Button variante="secundario" tamano="sm" onClick={() => setConDocumentos(a)}>Documentos</Button>
+                  <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
+                  {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
+                </div>
+              </Celda>
+            </>
           )}
-          <p className="px-4 py-3 text-xs text-ink-muted border-t border-line">
-            Mostrando {visibles.length} de {lista.length} actas
-          </p>
-        </Card>
+        />
       </Page>
 
-      <Modal abierto={form !== null} titulo="Nueva acta de equipos" onCerrar={() => setForm(null)} ancho="max-w-2xl">
+      <Modal abierto={form !== null} titulo="Nueva acta de equipos" onCerrar={cerrar} ancho="max-w-2xl">
         {form && (
           <form onSubmit={guardar} className="space-y-6" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input as="select" label="Tipo de acta" value={form.tipo} onChange={cambiarTipo}>
-                {TIPOS_ACTA.map((t) => <option key={t}>{t}</option>)}
-              </Input>
+              <Input as="select" label="Tipo de acta" value={form.tipo} onChange={cambiarTipo} opciones={TIPOS_ACTA} />
               <Input label="Técnico responsable" value={user.nombre} readOnly />
             </div>
 
             <section>
               <h3 className="text-sm font-semibold text-accent-700 uppercase tracking-wider mb-3">1. Equipo</h3>
-              <Input as="select" label="Equipo del inventario" value={form.equipoId} onChange={elegirEquipo} error={errores.equipoId}>
-                <option value="">
-                  {equiposElegibles.length ? 'Selecciona un equipo…' : form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}
-                </option>
-                {equiposElegibles.map((eq) => (
-                  <option key={eq.id} value={eq.id}>
-                    {codigoEquipo(eq.id)} · {eq.tipo} {eq.marca} {eq.modelo} ({eq.serie})
-                  </option>
-                ))}
-              </Input>
+              <Input
+                as="select"
+                label="Tipo de equipo"
+                value={form.tipoEquipo}
+                onChange={cambiarTipoEquipo}
+                todos="Todos los tipos"
+                opciones={tiposConExistentes(equipos.listar().map((e) => e.tipo))}
+                className="mb-4"
+              />
+              <SelectorEquipo
+                label="Equipo del inventario"
+                value={form.equipoId}
+                onChange={elegirEquipo}
+                error={errores.equipoId}
+                equipos={equiposElegibles}
+                detalle={(eq) => eq.serie}
+                vacio={`${form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}${form.tipoEquipo ? ` de tipo ${form.tipoEquipo}` : ''}`}
+              />
+              {tiposAccesorio.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-ink-soft mb-2">Accesorios que se {form.tipo === 'Devolución' ? 'devuelven' : 'entregan'} con el equipo (opcional)</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {tiposAccesorio.map((t) => (
+                      <SelectorEquipo
+                        key={t}
+                        label={t}
+                        value={form.accesorios[t] ?? ''}
+                        onChange={(e) => setForm((f) => ({ ...f, accesorios: { ...f.accesorios, [t]: e.target.value } }))}
+                        equipos={opcionesAccesorio(t)}
+                        detalle={(eq) => eq.serie}
+                        vacio={`No hay ${t.toLowerCase()} ${form.tipo === 'Devolución' ? 'asignados' : 'disponibles'}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
               {equiposElegibles.length === 0 && form.tipo !== 'Devolución' && (
                 <p className="mt-2 text-xs text-ink-soft">
                   Registra el equipo primero en{' '}
@@ -239,15 +305,17 @@ export default function Actas({ user, onNavigate }) {
               )}
             </section>
 
+            <AdjuntosNuevos titulo="2. Documentos (opcional)" archivos={adjuntos} onCambio={setAdjuntos} />
+
             <section>
-              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">2. Datos del colaborador</h3>
+              <h3 className="text-sm font-semibold text-brand-700 uppercase tracking-wider mb-3">3. Datos del colaborador</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input label="Nombre completo" value={form.colaborador} onChange={cambiar('colaborador')} error={errores.colaborador} required />
                 <Input label="Número de cédula" value={form.cedula} onChange={cambiar('cedula')} error={errores.cedula} inputMode="numeric" required />
-                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')}>
-                  {AREAS.map((a) => <option key={a}>{a}</option>)}
-                </Input>
+                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')} error={errores.area} todos="Selecciona el área…" opciones={AREAS} required />
                 <Input label="Cargo" value={form.cargo} onChange={cambiar('cargo')} error={errores.cargo} required />
+                <Input label="Celular (opcional)" value={form.celular} onChange={cambiar('celular')} error={errores.celular} inputMode="tel" autoComplete="off" />
+                <Input label="Correo (opcional)" type="email" value={form.correo} onChange={cambiar('correo')} error={errores.correo} autoComplete="off" />
               </div>
             </section>
 
@@ -260,22 +328,39 @@ export default function Actas({ user, onNavigate }) {
               placeholder="Detalle rayones, accesorios incluidos o estado físico…"
             />
 
-            <div className="flex items-center gap-3 pt-4 border-t border-line">
-              <Button variante="secundario" onClick={() => setForm(null)}>Cancelar</Button>
-              <Button type="submit" className="flex-1">Guardar y generar acta</Button>
-            </div>
+            <PieFormulario onCancelar={cerrar} textoGuardar="Guardar y generar acta" />
           </form>
         )}
       </Modal>
 
+      <Modal abierto={conDocumentos !== null} titulo={conDocumentos ? `Documentos · ${codigoActa(conDocumentos.id)}` : ''} onCerrar={() => setConDocumentos(null)} ancho="max-w-2xl">
+        {conDocumentos && (
+          <div className="space-y-4">
+            <p className="text-sm text-ink-soft">{conDocumentos.tipo} · {conDocumentos.colaborador} · {conDocumentos.dispositivo} {conDocumentos.modelo}</p>
+            <Documentos entidad="acta" id={conDocumentos.id} />
+          </div>
+        )}
+      </Modal>
+
+      {paraEnviar && <ModalEnviarFirma acta={paraEnviar} onCerrar={() => setParaEnviar(null)} onCambio={refrescar} />}
+      {paraRevisar && <ModalVerificarFirma acta={paraRevisar} user={user} onCerrar={() => setParaRevisar(null)} onCambio={refrescar} />}
+
       <ConfirmModal
         abierto={porEliminar !== null}
         titulo="Eliminar acta"
-        mensaje={porEliminar ? `¿Eliminar el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}? Esta acción no se puede deshacer y no cambia el estado del equipo.` : ''}
+        mensaje={porEliminar ? `¿Eliminar el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}? También se borran los documentos cargados a esta acta. Esta acción no se puede deshacer y no cambia el estado del equipo.` : ''}
         textoConfirmar="Eliminar"
         onConfirmar={confirmarEliminar}
         onCancelar={() => setPorEliminar(null)}
       />
     </>
+  );
+}
+
+export default function Actas(props) {
+  return (
+    <ConCarga clave="actas" esqueleto={{ banner: true }}>
+      <ActasContenido {...props} />
+    </ConCarga>
   );
 }

@@ -1,0 +1,50 @@
+# Despliegue en Render (plan gratis): un servicio para la API y un sitio estático para la página.
+# Guía paso a paso: DESPLIEGUE.md
+services:
+  - type: web
+    name: cuescoit-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    # Aplica las migraciones pendientes (no borra datos ni siembra ejemplos) y arranca la API.
+    startCommand: npm run db:migrar && npm start
+    healthCheckPath: /api/salud
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_SSL
+        value: "true"
+      - key: CONFIAR_EN_PROXY
+        value: "true"
+      - key: DATABASE_URL        # cadena de conexión de Neon (se escribe en Render, no en GitHub)
+        sync: false
+      - key: CODIGO_ACCESO_IT    # código que solo conoce el área de IT
+        sync: false
+      - key: CORS_ORIGEN         # dirección de la página, ej. https://cuescoit-palma.onrender.com
+        sync: false
+      - key: JWT_SECRETO         # Render los genera solo, largos y aleatorios
+        generateValue: true
+      - key: ENLACES_SECRETO
+        generateValue: true
+
+  - type: web
+    name: cuescoit-palma
+    runtime: static
+    plan: free
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: VITE_API_URL        # dirección de la API, ej. https://cuescoit-api.onrender.com
+        sync: false
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: same-origin

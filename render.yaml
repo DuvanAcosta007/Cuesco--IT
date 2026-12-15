@@ -33,7 +33,6 @@ services:
   - type: web
     name: cuescoit-palma
     runtime: static
-    plan: free
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     envVars:

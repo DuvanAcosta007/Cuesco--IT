@@ -198,6 +198,8 @@ export default function FirmarActa({ parametro: token }) {
                 <Dato k="Área y cargo" v={`${acta.area} · ${acta.cargo}`} />
                 <Dato k="Equipo" v={`${acta.dispositivo} ${acta.modelo}`} />
                 <Dato k="Serial" v={acta.serie} />
+                {acta.ram && <Dato k="Memoria RAM" v={acta.ram} />}
+                {acta.almacenamiento && <Dato k="Almacenamiento" v={acta.almacenamiento} />}
                 {(acta.accesorios ?? []).map((a) => <Dato key={`${a.tipo}-${a.serie}`} k={`Accesorio · ${a.tipo}`} v={`${a.modelo} · Serial ${a.serie}`} />)}
                 <Dato k="Observaciones" v={acta.obs || 'Sin observaciones.'} />
               </dl>

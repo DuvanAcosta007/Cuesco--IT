@@ -22,6 +22,9 @@ export const idSchema = z.coerce.number().int().positive();
 // Tipos de equipo que llevan línea telefónica: para ellos el número de teléfono es obligatorio.
 export const TIPOS_CON_LINEA = ['Teléfono', 'Tablet'];
 
+// Los computadores llevan memoria RAM y almacenamiento (opcionales; en los demás tipos se guardan vacíos).
+export const TIPOS_CON_ESPECIFICACIONES = ['PC de mesa', 'Laptop'];
+
 // Acepta "313 401 0142", "(313) 401-0142" o "+57 313 401 0142"; se guarda solo con los 10 dígitos.
 const telefonoSchema = z.string().trim().max(25, 'El teléfono es demasiado largo.').default('').superRefine((v, ctx) => {
   if (v && !/^[\d\s()+-]+$/.test(v)) ctx.addIssue({ code: 'custom', message: 'El teléfono solo puede tener números.' });
@@ -37,6 +40,8 @@ export const equipoSchema = z.object({
   modelo: texto('Indica el modelo.', 80),
   serie: texto('Indica el serial.', 80),
   telefono: telefonoSchema,
+  ram: textoOpcional(40),
+  almacenamiento: textoOpcional(60),
   area: texto('Selecciona el área.', 60),
   estado: z.enum(ESTADOS_EQUIPO, { error: 'Estado no válido.' }).default('Disponible'),
   responsable: z.string().trim().max(120).optional(), // sin enviar = no se cambia
@@ -47,7 +52,10 @@ export const equipoSchema = z.object({
   const numero = normalizarTelefono(d.telefono);
   if (!numero) ctx.addIssue({ code: 'custom', path: ['telefono'], message: 'Escribe el número de teléfono.' });
   else if (!/^\d{10}$/.test(numero)) ctx.addIssue({ code: 'custom', path: ['telefono'], message: 'El teléfono debe tener 10 dígitos.' });
-}).transform((d) => ({ ...d, telefono: TIPOS_CON_LINEA.includes(d.tipo) ? normalizarTelefono(d.telefono) : '' }));
+}).transform((d) => {
+  const conEspecs = TIPOS_CON_ESPECIFICACIONES.includes(d.tipo);
+  return { ...d, telefono: TIPOS_CON_LINEA.includes(d.tipo) ? normalizarTelefono(d.telefono) : '', ram: conEspecs ? d.ram : '', almacenamiento: conEspecs ? d.almacenamiento : '' };
+});
 
 export const actaSchema = z.object({
   tipo: z.enum(TIPOS_ACTA, { error: 'Tipo de acta no válido.' }),

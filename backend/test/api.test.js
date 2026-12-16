@@ -166,7 +166,7 @@ describe('Equipos', () => {
     assert.equal(r.estado, 200);
     assert.equal(r.cuerpo.length, 8);
     const e = r.cuerpo.find((x) => x.serie === 'DL-5440-8841');
-    assert.deepEqual(Object.keys(e).sort(), ['area', 'estado', 'fechaIngreso', 'id', 'marca', 'modelo', 'obs', 'responsable', 'serie', 'telefono', 'tipo']);
+    assert.deepEqual(Object.keys(e).sort(), ['almacenamiento', 'area', 'estado', 'fechaIngreso', 'id', 'marca', 'modelo', 'obs', 'ram', 'responsable', 'serie', 'telefono', 'tipo']);
     assert.equal(e.fechaIngreso, '2025-06-18');
   });
 

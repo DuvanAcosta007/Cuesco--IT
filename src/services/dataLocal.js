@@ -146,6 +146,8 @@ export function registrarActa(datos, usuario) {
     dispositivo: equipo.tipo,
     modelo: `${equipo.marca} ${equipo.modelo}`.trim(),
     serie: equipo.serie,
+    ram: equipo.ram ?? '',
+    almacenamiento: equipo.almacenamiento ?? '',
     obs: datos.obs.trim(),
     tecnico: usuario.nombre,
     fecha: ahora(),
@@ -228,7 +230,7 @@ const datosPublicos = (acta) => ({
   estado: { verificada: 'verificada', por_verificar: 'por_verificar' }[estadoFirma(acta)] ?? 'firmable',
   acta: {
     id: acta.id, tipo: acta.tipo, fecha: acta.fecha, colaborador: acta.colaborador, cedulaParcial: cedulaOculta(acta.cedula),
-    area: acta.area, cargo: acta.cargo, dispositivo: acta.dispositivo, modelo: acta.modelo, serie: acta.serie,
+    area: acta.area, cargo: acta.cargo, dispositivo: acta.dispositivo, modelo: acta.modelo, serie: acta.serie, ram: acta.ram ?? '', almacenamiento: acta.almacenamiento ?? '',
     accesorios: (acta.accesorios ?? []).map(({ tipo, modelo, serie }) => ({ tipo, modelo, serie })),
     obs: acta.obs, motivoRechazo: acta.motivoRechazo ?? '', fechaFirma: acta.fechaFirma, fechaVerificacion: acta.fechaVerificacion ?? null,
   },

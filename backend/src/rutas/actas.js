@@ -13,7 +13,7 @@ import { actaSchema, idSchema, texto, textoOpcional } from '../validacion.js';
 export const rutasActas = Router();
 
 // Todo menos la imagen de la firma (pesada): esa solo se pide en el detalle.
-export const COLUMNAS_ACTA = `a.id, a.tipo, a.colaborador, a.cedula, a.area, a.cargo, a.celular, a.correo, a.equipo_id, a.dispositivo, a.modelo, a.serie,
+export const COLUMNAS_ACTA = `a.id, a.tipo, a.colaborador, a.cedula, a.area, a.cargo, a.celular, a.correo, a.equipo_id, a.dispositivo, a.modelo, a.serie, a.ram, a.almacenamiento,
   a.obs, a.tecnico, a.fecha, a.accesorios, a.estado_firma, a.firma_origen, a.firma_evidencia, a.firma_huella, a.firma_dispositivo, a.cedula_confirmada,
   a.fecha_firma, a.verificada_por_nombre, a.fecha_verificacion, a.motivo_rechazo, (a.firma_imagen IS NOT NULL) AS tiene_firma,
   COALESCE((SELECT e.bloqueado FROM enlaces_firma e WHERE e.acta_id = a.id AND NOT e.reemplazado ORDER BY e.id DESC LIMIT 1), false) AS enlace_bloqueado`;
@@ -62,10 +62,10 @@ rutasActas.post('/', async (req, res) => {
 
     const fotoAccesorios = accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie }));
     const creada = await c.query(
-      `INSERT INTO actas (tipo, colaborador, cedula, area, cargo, celular, correo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico, accesorios)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+      `INSERT INTO actas (tipo, colaborador, cedula, area, cargo, celular, correo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico, accesorios, ram, almacenamiento)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
       [d.tipo, d.colaborador, d.cedula, d.area, d.cargo, d.celular, d.correo, equipo.id, equipo.tipo, `${equipo.marca} ${equipo.modelo}`.trim(),
-        equipo.serie, d.obs, req.usuario.id, req.usuario.nombre, JSON.stringify(fotoAccesorios)],
+        equipo.serie, d.obs, req.usuario.id, req.usuario.nombre, JSON.stringify(fotoAccesorios), equipo.ram, equipo.almacenamiento],
     );
     for (const e of [equipo, ...accesorios]) {
       await c.query(

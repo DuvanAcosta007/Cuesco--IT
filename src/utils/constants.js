@@ -26,6 +26,9 @@ export const ACCESORIOS_POR_TIPO = {
 // Estos tipos llevan línea telefónica: piden el número de teléfono (obligatorio).
 export const TIPOS_CON_LINEA = ['Teléfono', 'Tablet'];
 
+// Los computadores piden además la memoria RAM y el almacenamiento (opcionales).
+export const TIPOS_CON_ESPECIFICACIONES = ['PC de mesa', 'Laptop'];
+
 // Marca y modelo que se rellenan solos al elegir el tipo (se pueden corregir).
 export const PREDETERMINADOS_TIPO = {
   'Impresora Kyocera': { marca: 'Kyocera' },

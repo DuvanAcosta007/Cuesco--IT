@@ -11,7 +11,7 @@ import Modal from '../components/ui/Modal';
 import ConfirmarEliminacion from '../components/ConfirmarEliminacion';
 import SolicitarEliminacion from '../components/SolicitarEliminacion';
 import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, impactoEliminacion, serieDuplicada, solicitarEliminacion } from '../services/data';
-import { AREAS, ESTADOS_EQUIPO, PREDETERMINADOS_TIPO, TIPOS_CON_LINEA, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
+import { AREAS, ESTADOS_EQUIPO, PREDETERMINADOS_TIPO, TIPOS_CON_ESPECIFICACIONES, TIPOS_CON_LINEA, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
 import { codigoEquipo, coincide, exportarCSV, fmtFecha, fmtTelefono, marcaModelo } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
@@ -25,7 +25,7 @@ import Documentos from '../components/Documentos';
 import AdjuntosNuevos from '../components/AdjuntosNuevos';
 import { subirAdjuntos } from '../utils/adjuntos';
 
-const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', telefono: '', area: AREAS[0], estado: 'Disponible', fechaIngreso: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', telefono: '', ram: '', almacenamiento: '', area: AREAS[0], estado: 'Disponible', fechaIngreso: '', obs: '' };
 
 function EquiposContenido({ user }) {
   const { notificar } = useToast();
@@ -56,6 +56,7 @@ function EquiposContenido({ user }) {
   );
 
   const conLinea = form !== null && TIPOS_CON_LINEA.includes(form.tipo);
+  const conEspecs = form !== null && TIPOS_CON_ESPECIFICACIONES.includes(form.tipo);
 
   const abrirNuevo = () => {
     setAdjuntos([]);
@@ -77,7 +78,8 @@ function EquiposContenido({ user }) {
       const antes = PREDETERMINADOS_TIPO[f.tipo] ?? {};
       const ahora = PREDETERMINADOS_TIPO[tipo] ?? {};
       const campo = (c) => (!f[c].trim() || f[c] === antes[c] ? (ahora[c] ?? '') : f[c]);
-      return { ...f, tipo, marca: campo('marca'), modelo: campo('modelo'), telefono: TIPOS_CON_LINEA.includes(tipo) ? f.telefono : '' };
+      return { ...f, tipo, marca: campo('marca'), modelo: campo('modelo'), telefono: TIPOS_CON_LINEA.includes(tipo) ? f.telefono : '',
+        ram: TIPOS_CON_ESPECIFICACIONES.includes(tipo) ? f.ram : '', almacenamiento: TIPOS_CON_ESPECIFICACIONES.includes(tipo) ? f.almacenamiento : '' };
     });
     setErrores((er) => ({ ...er, tipo: undefined, telefono: undefined }));
   };
@@ -106,6 +108,8 @@ function EquiposContenido({ user }) {
       modelo: form.modelo.trim(),
       serie: form.serie.trim(),
       telefono: conLinea ? form.telefono.replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '') : '',
+      ram: conEspecs ? form.ram.trim() : '',
+      almacenamiento: conEspecs ? form.almacenamiento.trim() : '',
       area: form.area,
       fechaIngreso: form.fechaIngreso,
       obs: form.obs.trim(),
@@ -161,6 +165,8 @@ function EquiposContenido({ user }) {
         { clave: 'modelo', titulo: 'Modelo' },
         { clave: 'serie', titulo: 'Serial' },
         { clave: 'telefono', titulo: 'Teléfono' },
+        { clave: 'ram', titulo: 'Memoria RAM' },
+        { clave: 'almacenamiento', titulo: 'Almacenamiento' },
         { clave: 'area', titulo: 'Área' },
         { clave: 'responsable', titulo: 'Responsable' },
         { clave: 'estado', titulo: 'Estado' },
@@ -248,6 +254,12 @@ function EquiposContenido({ user }) {
               {conLinea && (
                 <Input label="Número de teléfono" value={form.telefono} onChange={cambiar('telefono')} error={errores.telefono} inputMode="tel" autoComplete="off" placeholder="Ej.: 313 401 0142" required />
               )}
+              {conEspecs && (
+                <>
+                  <Input label="Memoria RAM" value={form.ram} onChange={cambiar('ram')} maxLength={40} autoComplete="off" placeholder="Ej.: 16 GB" />
+                  <Input label="Almacenamiento" value={form.almacenamiento} onChange={cambiar('almacenamiento')} maxLength={60} autoComplete="off" placeholder="Ej.: SSD 512 GB" />
+                </>
+              )}
               <Input label="Fecha de ingreso" type="date" value={form.fechaIngreso} onChange={cambiar('fechaIngreso')} />
               {editandoId && (
                 <>
@@ -283,6 +295,8 @@ function EquiposContenido({ user }) {
                 ['Equipo', [hojaDeVida.tipo, marcaModelo(hojaDeVida)].filter(Boolean).join(' · ')],
                 ['Serial', hojaDeVida.serie],
                 ...(hojaDeVida.telefono ? [['Teléfono', fmtTelefono(hojaDeVida.telefono)]] : []),
+                ...(hojaDeVida.ram ? [['Memoria RAM', hojaDeVida.ram]] : []),
+                ...(hojaDeVida.almacenamiento ? [['Almacenamiento', hojaDeVida.almacenamiento]] : []),
                 ['Área', hojaDeVida.area],
                 ['Responsable', hojaDeVida.responsable || '—'],
                 ['Ingreso', fmtFecha(hojaDeVida.fechaIngreso)],

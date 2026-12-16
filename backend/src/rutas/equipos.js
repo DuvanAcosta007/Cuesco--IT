@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { consulta } from '../db.js';
 import { conflicto, noEncontrado } from '../errores.js';
 import { registrar } from '../servicios/bitacora.js';
-import { soloSuperadmin } from '../middleware/auth.js';
+import { soloSuperadmin, exigirCodigoIT } from '../middleware/auth.js';
 import { borrarEquipoConTransaccion, impactoEquipo } from '../servicios/eliminacion.js';
 import { modeloActa, modeloEquipo, modeloOrden } from '../servicios/modelos.js';
 import { COLUMNAS_ACTA } from './actas.js';
@@ -70,7 +70,7 @@ rutasEquipos.get('/:id/impacto', async (req, res) => {
 
 // Solo el superadministrador borra, y se lleva consigo las actas, órdenes y documentos del equipo.
 // Los colaboradores piden la eliminación en /api/eliminaciones.
-rutasEquipos.delete('/:id', soloSuperadmin, async (req, res) => {
+rutasEquipos.delete('/:id', soloSuperadmin, exigirCodigoIT, async (req, res) => {
   const impacto = await borrarEquipoConTransaccion(idSchema.parse(req.params.id), { usuario: req.usuario, ip: req.ip });
   res.json({ ok: true, impacto });
 });

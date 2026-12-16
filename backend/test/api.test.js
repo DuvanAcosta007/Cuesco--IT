@@ -1,6 +1,6 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { CODIGO_IT, iniciar, pool } from './ayudas.js';
+import { CODIGO_IT, CON_CODIGO, iniciar, pool } from './ayudas.js';
 
 let api, login, cerrar, token;
 before(async () => { ({ api, login, cerrar } = await iniciar()); token = await login(); });
@@ -213,7 +213,7 @@ describe('Equipos', () => {
     // al cambiar un teléfono a otro tipo, el número se borra
     const cambio = await api('PUT', `/equipos/${ok.cuerpo.id}`, { ...tel, tipo: 'Mouse', telefono: '3134010142' }, token);
     assert.equal(cambio.cuerpo.telefono, '');
-    for (const id of [ok.cuerpo.id, tablet.cuerpo.id, laptop.cuerpo.id]) await api('DELETE', `/equipos/${id}`, undefined, token);
+    for (const id of [ok.cuerpo.id, tablet.cuerpo.id, laptop.cuerpo.id]) await api('DELETE', `/equipos/${id}`, undefined, token, CON_CODIGO);
   });
 
   test('edita un equipo y conserva el responsable si no se envía', async () => {
@@ -229,8 +229,8 @@ describe('Equipos', () => {
   test('el superadmin borra un equipo (con historial incluido); borrar dos veces da 404', async () => {
     const lista = (await api('GET', '/equipos', undefined, token)).cuerpo;
     const libre = lista.find((x) => x.serie === 'LN-E14-2209');
-    assert.equal((await api('DELETE', `/equipos/${libre.id}`, undefined, token)).estado, 200);
-    assert.equal((await api('DELETE', `/equipos/${libre.id}`, undefined, token)).estado, 404);
+    assert.equal((await api('DELETE', `/equipos/${libre.id}`, undefined, token, CON_CODIGO)).estado, 200);
+    assert.equal((await api('DELETE', `/equipos/${libre.id}`, undefined, token, CON_CODIGO)).estado, 404);
   });
 
   test('la hoja de vida trae el equipo con sus actas y órdenes', async () => {
@@ -298,7 +298,7 @@ describe('Actas', () => {
   test('el superadmin elimina un acta pendiente', async () => {
     const lista = (await api('GET', '/actas', undefined, token)).cuerpo;
     const pendiente = lista.find((a) => a.estadoFirma === 'pendiente' && a.colaborador === 'Laura Pérez');
-    assert.equal((await api('DELETE', `/actas/${pendiente.id}`, undefined, token)).estado, 200);
+    assert.equal((await api('DELETE', `/actas/${pendiente.id}`, undefined, token, CON_CODIGO)).estado, 200);
   });
 
   test('guarda el contacto del colaborador para enviar el enlace', async () => {

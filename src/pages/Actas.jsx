@@ -169,12 +169,13 @@ function ActasContenido({ user, onNavigate }) {
     return r;
   };
 
-  const confirmarEliminar = async () => {
-    const res = await eliminarActa(porEliminar.id);
+  const confirmarEliminar = async (codigoIT) => {
+    const res = await eliminarActa(porEliminar.id, codigoIT);
+    if (!res.ok) return res; // código incorrecto u otro error: el aviso sigue abierto y lo muestra
+    notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
     setPorEliminar(null);
-    if (!res.ok) notificar(res.error, 'error');
-    else notificar(`Acta ${codigoActa(porEliminar.id)} eliminada.`, 'exito');
     refrescar();
+    return res;
   };
 
   const exportar = () =>

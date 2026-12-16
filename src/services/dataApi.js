@@ -49,7 +49,10 @@ export async function guardarEquipo(id, datos) {
   return r.ok ? { ok: true, equipo: r.datos } : r;
 }
 
-export const eliminarEquipo = (id) => escribir(DELETE(`/equipos/${id}`));
+// Borrar de verdad pide el código de acceso del área de IT (el servidor lo valida).
+const conCodigo = (codigo) => ({ cabeceras: { 'X-Codigo-IT': String(codigo ?? '').trim() } });
+
+export const eliminarEquipo = (id, codigoIT) => escribir(DELETE(`/equipos/${id}`, conCodigo(codigoIT)));
 
 // Qué se borraría junto con el registro (para el aviso de confirmación).
 export async function impactoEliminacion(entidad, id) {
@@ -67,8 +70,8 @@ export async function solicitarEliminacion(entidad, entidadId, motivo) {
   return r.ok ? { ok: true, solicitud: r.datos } : { ok: false, error: r.error };
 }
 // decision: 'aprobar' (borra de verdad) o 'rechazar'
-export async function resolverEliminacion(id, decision, nota = '') {
-  const r = await escribir(PATCH(`/eliminaciones/${id}`, { decision, nota }));
+export async function resolverEliminacion(id, decision, nota = '', codigoIT = '') {
+  const r = await escribir(PATCH(`/eliminaciones/${id}`, { decision, nota }, conCodigo(codigoIT)));
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 }
 export async function retirarEliminacion(id) {
@@ -86,7 +89,7 @@ export async function registrarActa(datos) {
   return r.ok ? { ok: true, acta: r.datos } : r;
 }
 
-export const eliminarActa = (id) => escribir(DELETE(`/actas/${id}`));
+export const eliminarActa = (id, codigoIT) => escribir(DELETE(`/actas/${id}`, conCodigo(codigoIT)));
 
 // Detalle del acta con la imagen de la firma (la lista no la trae porque pesa).
 export async function detalleActa(id) {

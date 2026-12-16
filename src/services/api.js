@@ -22,8 +22,8 @@ let alSesionExpirada = () => {};
 export const cuandoExpireSesion = (fn) => { alSesionExpirada = fn; };
 
 // Devuelve siempre { ok: true, datos } o { ok: false, error, campo?, estado?, ...extra }: las páginas no manejan excepciones de red.
-export async function pedir(metodo, ruta, cuerpo, { publica = false } = {}) {
-  const cabeceras = { Accept: 'application/json' };
+export async function pedir(metodo, ruta, cuerpo, { publica = false, cabeceras: extra = {} } = {}) {
+  const cabeceras = { Accept: 'application/json', ...extra };
   if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
   const jwt = token.get();
   if (jwt && !publica) cabeceras.Authorization = `Bearer ${jwt}`;

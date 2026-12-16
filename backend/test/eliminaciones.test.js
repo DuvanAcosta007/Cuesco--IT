@@ -1,6 +1,6 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { iniciar, pool, CODIGO_IT, PNG } from './ayudas.js';
+import { iniciar, pool, CODIGO_IT, CON_CODIGO, PNG } from './ayudas.js';
 
 let api, cerrar, superT, colabT;
 before(async () => { ({ api, cerrar } = await iniciar()); });
@@ -29,9 +29,21 @@ describe('Eliminar equipos y actas', () => {
     assert.equal((await api('DELETE', `/actas/${a.id}`, undefined, colabT)).estado, 403);
   });
 
+  test('sin el código de acceso IT (o con uno malo) el superadmin tampoco puede borrar', async () => {
+    const e = await nuevoEquipo('Mouse', 'DEL-COD');
+    const sin = await api('DELETE', `/equipos/${e.id}`, undefined, superT);
+    assert.equal(sin.estado, 403);
+    assert.equal(sin.cuerpo.campo, 'codigoIT');
+    assert.equal((await api('DELETE', `/equipos/${e.id}`, undefined, superT, { 'x-codigo-it': 'MALO' })).estado, 403);
+    const { cuerpo: a } = await api('POST', '/actas', { ...acta, equipoId: e.id }, superT);
+    assert.equal((await api('DELETE', `/actas/${a.id}`, undefined, superT)).estado, 403);
+    assert.equal((await api('GET', '/equipos', undefined, superT)).cuerpo.some((x) => x.id === e.id), true);
+    assert.equal((await api('DELETE', `/equipos/${e.id}`, undefined, superT, CON_CODIGO)).estado, 200);
+  });
+
   test('el superadmin borra un equipo sin historial', async () => {
     const e = await nuevoEquipo('Mouse', 'DEL-2');
-    const r = await api('DELETE', `/equipos/${e.id}`, undefined, superT);
+    const r = await api('DELETE', `/equipos/${e.id}`, undefined, superT, CON_CODIGO);
     assert.equal(r.estado, 200);
     assert.equal((await api('GET', '/equipos', undefined, superT)).cuerpo.some((x) => x.id === e.id), false);
   });
@@ -43,7 +55,7 @@ describe('Eliminar equipos y actas', () => {
     const impacto = (await api('GET', `/equipos/${e.id}/impacto`, undefined, superT)).cuerpo;
     assert.equal(impacto.actas, 1);
     assert.equal(impacto.ordenes, 1);
-    const r = await api('DELETE', `/equipos/${e.id}`, undefined, superT);
+    const r = await api('DELETE', `/equipos/${e.id}`, undefined, superT, CON_CODIGO);
     assert.equal(r.estado, 200);
     assert.equal((await api('GET', '/actas', undefined, superT)).cuerpo.some((x) => x.id === a.id), false);
     const bit = (await api('GET', '/bitacora', undefined, superT)).cuerpo;
@@ -56,7 +68,7 @@ describe('Eliminar equipos y actas', () => {
     const pc = await nuevoEquipo('PC de mesa', 'DEL-PC');
     const tec = await nuevoEquipo('Teclado', 'DEL-TEC');
     const { cuerpo: a } = await api('POST', '/actas', { ...acta, equipoId: pc.id, accesorios: [tec.id] }, superT);
-    assert.equal((await api('DELETE', `/equipos/${tec.id}`, undefined, superT)).estado, 200);
+    assert.equal((await api('DELETE', `/equipos/${tec.id}`, undefined, superT, CON_CODIGO)).estado, 200);
     const det = (await api('GET', `/actas/${a.id}`, undefined, superT)).cuerpo;
     assert.equal(det.id, a.id);
     assert.deepEqual(det.accesorios, []);
@@ -66,7 +78,7 @@ describe('Eliminar equipos y actas', () => {
     const e = await nuevoEquipo('Laptop', 'DEL-4');
     const { cuerpo: a } = await api('POST', '/actas', { ...acta, equipoId: e.id }, superT);
     await pool.query("UPDATE actas SET estado_firma = 'verificada', firma_imagen = $2 WHERE id = $1", [a.id, PNG]);
-    assert.equal((await api('DELETE', `/actas/${a.id}`, undefined, superT)).estado, 200);
+    assert.equal((await api('DELETE', `/actas/${a.id}`, undefined, superT, CON_CODIGO)).estado, 200);
     assert.equal((await api('GET', `/actas/${a.id}`, undefined, superT)).estado, 404);
   });
 
@@ -98,10 +110,18 @@ describe('Eliminar equipos y actas', () => {
       assert.ok(suyas.every((s) => s.solicitadoPor === 'Colab Uno'));
     });
 
+    test('aprobar sin el código de IT da 403 y la solicitud sigue pendiente', async () => {
+      const e = await nuevoEquipo('Mouse', 'DEL-APR0');
+      const { cuerpo: s } = await api('POST', '/eliminaciones', { entidad: 'equipo', entidadId: e.id, motivo: 'Duplicado' }, colabT);
+      assert.equal((await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT)).estado, 403);
+      assert.equal((await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT, { 'x-codigo-it': 'MALO' })).estado, 403);
+      assert.equal((await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT, CON_CODIGO)).estado, 200);
+    });
+
     test('al aprobar se elimina de verdad, y no se puede resolver dos veces', async () => {
       const e = await nuevoEquipo('Mouse', 'SOL-3');
       const s = (await api('POST', '/eliminaciones', { entidad: 'equipo', entidadId: e.id, motivo: 'Duplicado' }, colabT)).cuerpo;
-      const r = await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT);
+      const r = await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT, CON_CODIGO);
       assert.equal(r.estado, 200);
       assert.equal(r.cuerpo.estado, 'aprobada');
       assert.equal((await api('GET', '/equipos', undefined, superT)).cuerpo.some((x) => x.id === e.id), false);
@@ -124,7 +144,7 @@ describe('Eliminar equipos y actas', () => {
       const { cuerpo: a } = await api('POST', '/actas', { ...acta, equipoId: e.id }, superT);
       await pool.query("UPDATE actas SET estado_firma = 'verificada', firma_imagen = $2 WHERE id = $1", [a.id, PNG]);
       const s = (await api('POST', '/eliminaciones', { entidad: 'acta', entidadId: a.id, motivo: 'Acta repetida' }, colabT)).cuerpo;
-      assert.equal((await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT)).cuerpo.estado, 'aprobada');
+      assert.equal((await api('PATCH', `/eliminaciones/${s.id}`, { decision: 'aprobar' }, superT, CON_CODIGO)).cuerpo.estado, 'aprobada');
       assert.equal((await api('GET', `/actas/${a.id}`, undefined, superT)).estado, 404);
       const e2 = await nuevoEquipo('Mouse', 'SOL-6');
       const s2 = (await api('POST', '/eliminaciones', { entidad: 'equipo', entidadId: e2.id, motivo: 'Me equivoqué' }, colabT)).cuerpo;
@@ -136,7 +156,7 @@ describe('Eliminar equipos y actas', () => {
     test('si el superadmin borra directamente, las solicitudes pendientes de ese registro quedan anuladas', async () => {
       const e = await nuevoEquipo('Teclado', 'SOL-7');
       const s = (await api('POST', '/eliminaciones', { entidad: 'equipo', entidadId: e.id, motivo: 'Sobra' }, colabT)).cuerpo;
-      await api('DELETE', `/equipos/${e.id}`, undefined, superT);
+      await api('DELETE', `/equipos/${e.id}`, undefined, superT, CON_CODIGO);
       const lista = (await api('GET', '/eliminaciones', undefined, superT)).cuerpo;
       assert.equal(lista.find((x) => x.id === s.id).estado, 'anulada');
     });

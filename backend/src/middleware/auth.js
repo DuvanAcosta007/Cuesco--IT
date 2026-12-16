@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { consulta } from '../db.js';
 import { ErrorApi } from '../errores.js';
+import { iguales } from '../servicios/seguridad.js';
 
 export const firmarToken = (usuario) =>
   jwt.sign({ sub: usuario.id }, config.jwtSecreto, { expiresIn: config.jwtDuracion });
@@ -26,5 +27,14 @@ export async function requiereSesion(req, _res, next) {
 // Para lo que solo puede hacer el superadministrador (aprobar cuentas, dar de baja).
 export function soloSuperadmin(req, _res, next) {
   if (req.usuario?.rol !== 'superadmin') throw new ErrorApi(403, 'Solo el superadministrador puede hacer esto.');
+  next();
+}
+
+// Acciones que borran datos de verdad piden además el código de acceso del área de IT, en la cabecera X-Codigo-IT.
+export function exigirCodigoIT(req, _res, next) {
+  const codigo = req.get('x-codigo-it');
+  if (!codigo || !iguales(codigo.trim(), config.codigoIT)) {
+    throw new ErrorApi(403, 'El código de acceso del área de IT no es correcto.', { campo: 'codigoIT' });
+  }
   next();
 }

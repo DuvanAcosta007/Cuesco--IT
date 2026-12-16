@@ -142,12 +142,13 @@ function EquiposContenido({ user }) {
     return r;
   };
 
-  const confirmarEliminar = async () => {
-    const res = await eliminarEquipo(porEliminar.id);
+  const confirmarEliminar = async (codigoIT) => {
+    const res = await eliminarEquipo(porEliminar.id, codigoIT);
+    if (!res.ok) return res; // código incorrecto u otro error: el aviso sigue abierto y lo muestra
     setPorEliminar(null);
-    if (res.ok) notificar('Equipo eliminado.', 'exito');
-    else notificar(res.error, 'error');
+    notificar('Equipo eliminado.', 'exito');
     refrescar();
+    return res;
   };
 
   const exportar = () =>

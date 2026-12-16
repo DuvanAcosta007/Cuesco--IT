@@ -1,6 +1,6 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { iniciar } from './ayudas.js';
+import { CON_CODIGO, iniciar } from './ayudas.js';
 
 let api, subir, bajar, login, cerrar, token, equipo, acta;
 
@@ -97,7 +97,7 @@ describe('Documentos adjuntos', () => {
     const lista = (await api('GET', '/actas', undefined, token)).cuerpo;
     const pendiente = lista.find((a) => a.estadoFirma === 'pendiente');
     await subir(`/documentos/acta/${pendiente.id}`, 'soporte.pdf', PDF, token);
-    assert.equal((await api('DELETE', `/actas/${pendiente.id}`, undefined, token)).estado, 200);
+    assert.equal((await api('DELETE', `/actas/${pendiente.id}`, undefined, token, CON_CODIGO)).estado, 200);
     assert.equal((await api('GET', `/documentos/acta/${pendiente.id}`, undefined, token)).cuerpo.length, 0);
   });
 

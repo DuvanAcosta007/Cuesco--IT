@@ -10,6 +10,7 @@ const { sembrar } = await import('../scripts/semilla.js');
 
 export { pool };
 export const CODIGO_IT = 'IT-ESTERO-2026';
+export const CON_CODIGO = { 'x-codigo-it': CODIGO_IT }; // cabecera para borrar de verdad
 
 export async function iniciar({ limitar = false, preparar = true } = {}) {
   if (!/test/i.test(process.env.DATABASE_URL)) throw new Error('Por seguridad las pruebas solo corren contra una base cuyo nombre contenga "test".');
@@ -20,10 +21,10 @@ export async function iniciar({ limitar = false, preparar = true } = {}) {
   const servidor = await new Promise((ok) => { const s = crearApp({ limitar }).listen(0, () => ok(s)); });
   const base = `http://localhost:${servidor.address().port}/api`;
 
-  const api = async (metodo, ruta, cuerpo, token) => {
+  const api = async (metodo, ruta, cuerpo, token, extra = {}) => {
     const r = await fetch(base + ruta, {
       method: metodo,
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...extra },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     });
     return { estado: r.status, cuerpo: await r.json().catch(() => null) };

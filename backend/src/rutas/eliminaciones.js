@@ -5,7 +5,7 @@ import { consulta, transaccion } from '../db.js';
 import { conflicto, ErrorApi, noEncontrado } from '../errores.js';
 import { registrar } from '../servicios/bitacora.js';
 import { borrarActa, borrarEquipo, impactoActa, impactoEquipo } from '../servicios/eliminacion.js';
-import { soloSuperadmin } from '../middleware/auth.js';
+import { exigirCodigoIT, soloSuperadmin } from '../middleware/auth.js';
 import { modeloSolicitud } from '../servicios/modelos.js';
 import { idSchema, texto } from '../validacion.js';
 
@@ -49,6 +49,8 @@ rutasEliminaciones.post('/', async (req, res) => {
 rutasEliminaciones.patch('/:id', soloSuperadmin, async (req, res) => {
   const id = idSchema.parse(req.params.id);
   const d = z.object({ decision: z.enum(['aprobar', 'rechazar']), nota: z.string().trim().max(300).default('') }).parse(req.body);
+  // Aprobar borra de verdad: pide el código de IT (rechazar no).
+  if (d.decision === 'aprobar') exigirCodigoIT(req, res, () => {});
   const resultado = await transaccion(async (c) => {
     const { rows } = await c.query('SELECT * FROM solicitudes_eliminacion WHERE id = $1 FOR UPDATE', [id]);
     const s = rows[0];

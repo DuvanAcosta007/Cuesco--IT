@@ -43,14 +43,13 @@ export default function Eliminaciones({ user }) {
     setAprobar({ solicitud: s, impacto: r.ok ? r.impacto : { actas: 0, ordenes: 0, documentos: 0 } });
   };
 
-  const confirmarAprobar = async () => {
-    setTrabajando(true);
-    const r = await resolverEliminacion(aprobar.solicitud.id, 'aprobar');
-    setTrabajando(false);
+  const confirmarAprobar = async (codigoIT) => {
+    const r = await resolverEliminacion(aprobar.solicitud.id, 'aprobar', '', codigoIT);
+    if (!r.ok) return r; // código incorrecto u otro error: el aviso sigue abierto y lo muestra
     setAprobar(null);
-    if (r.ok) notificar('Solicitud aprobada: el registro fue eliminado.', 'exito');
-    else notificar(r.error, 'error');
+    notificar('Solicitud aprobada: el registro fue eliminado.', 'exito');
     cargar();
+    return r;
   };
 
   const confirmarRechazar = async () => {
@@ -150,7 +149,6 @@ export default function Eliminaciones({ user }) {
         entidad={aprobar?.solicitud.entidad}
         nombre={aprobar?.solicitud.descripcion}
         impacto={aprobar?.impacto ?? null}
-        trabajando={trabajando}
         onConfirmar={confirmarAprobar}
         onCancelar={() => setAprobar(null)}
       />

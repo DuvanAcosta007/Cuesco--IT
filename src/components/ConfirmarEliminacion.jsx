@@ -5,11 +5,14 @@ import Input from './ui/Input';
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-// Aviso de seguridad antes de borrar (solo lo ve el superadministrador). Lista lo que se perderá y, si hay datos
-// que dependen del registro, pide escribir ELIMINAR para confirmar.
+// Aviso de seguridad antes de borrar (solo lo ve el superadministrador). Lista lo que se perderá y pide el código de
+// acceso del área de IT para confirmar (el servidor lo valida; si es incorrecto el aviso sigue abierto con el error).
 //   entidad: 'equipo' | 'acta' · nombre: texto que identifica el registro · impacto: respuesta de /impacto (o null mientras carga)
-export default function ConfirmarEliminacion({ abierto, entidad, nombre, impacto, trabajando = false, onConfirmar, onCancelar }) {
-  const [texto, setTexto] = useState('');
+//   onConfirmar(codigoIT) devuelve { ok, error? }
+export default function ConfirmarEliminacion({ abierto, entidad, nombre, impacto, onConfirmar, onCancelar }) {
+  const [codigo, setCodigo] = useState('');
+  const [error, setError] = useState('');
+  const [trabajando, setTrabajando] = useState(false);
 
   const consecuencias = [];
   if (impacto) {
@@ -21,12 +24,16 @@ export default function ConfirmarEliminacion({ abierto, entidad, nombre, impacto
     }
     if (impacto.documentos) consecuencias.push(plural(impacto.documentos, 'documento cargado', 'documentos cargados'));
   }
-  // Con datos que dependen del registro (o un acta firmada) se exige escribir ELIMINAR.
-  const exigeTexto = consecuencias.length > 0;
-  const habilitado = !trabajando && impacto && (!exigeTexto || texto.trim().toUpperCase() === 'ELIMINAR');
+  const habilitado = !trabajando && impacto && codigo.trim().length > 0;
 
-  const cerrar = () => { setTexto(''); onCancelar(); };
-  const confirmar = () => { setTexto(''); onConfirmar(); };
+  const cerrar = () => { setCodigo(''); setError(''); onCancelar(); };
+  const confirmar = async () => {
+    setTrabajando(true);
+    const r = await onConfirmar(codigo.trim());
+    setTrabajando(false);
+    if (r?.ok === false) setError(r.error ?? 'No se pudo eliminar.');
+    else { setCodigo(''); setError(''); }
+  };
 
   return (
     <Modal abierto={abierto} titulo={entidad === 'equipo' ? 'Eliminar equipo' : 'Eliminar acta'} onCerrar={cerrar} ancho="max-w-md">
@@ -53,9 +60,14 @@ export default function ConfirmarEliminacion({ abierto, entidad, nombre, impacto
 
         <p className="text-xs text-ink-muted">Esta acción no se puede deshacer. Quedará anotada en la bitácora.</p>
 
-        {exigeTexto && (
-          <Input label='Para confirmar, escribe "ELIMINAR"' value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" />
-        )}
+        <Input
+          type="password"
+          label="Para confirmar, escribe el código de acceso del área de IT"
+          value={codigo}
+          onChange={(e) => { setCodigo(e.target.value); setError(''); }}
+          error={error}
+          autoComplete="off"
+        />
       </div>
       <div className="flex items-center gap-3 mt-6 pt-4 border-t border-line">
         <Button variante="secundario" onClick={cerrar} className="flex-1">Cancelar</Button>

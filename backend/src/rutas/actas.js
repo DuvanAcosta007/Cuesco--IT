@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { consulta, transaccion } from '../db.js';
 import { conflicto, noEncontrado } from '../errores.js';
 import { registrar } from '../servicios/bitacora.js';
-import { soloSuperadmin } from '../middleware/auth.js';
+import { soloSuperadmin, exigirCodigoIT } from '../middleware/auth.js';
 import { borrarActaConTransaccion, impactoActa } from '../servicios/eliminacion.js';
 import { modeloActa } from '../servicios/modelos.js';
 import { cifrar, descifrar, nuevoToken, sha256 } from '../servicios/seguridad.js';
@@ -84,7 +84,7 @@ rutasActas.get('/:id/impacto', async (req, res) => {
 });
 
 // Solo el superadministrador borra (incluso un acta firmada). Los colaboradores piden la eliminación en /api/eliminaciones.
-rutasActas.delete('/:id', soloSuperadmin, async (req, res) => {
+rutasActas.delete('/:id', soloSuperadmin, exigirCodigoIT, async (req, res) => {
   const impacto = await borrarActaConTransaccion(idSchema.parse(req.params.id), { usuario: req.usuario, ip: req.ip });
   res.json({ ok: true, impacto });
 });

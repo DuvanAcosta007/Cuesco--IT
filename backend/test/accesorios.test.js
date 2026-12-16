@@ -1,6 +1,6 @@
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { iniciar } from './ayudas.js';
+import { CON_CODIGO, iniciar } from './ayudas.js';
 
 let api, cerrar, token;
 before(async () => { ({ api, cerrar } = await iniciar()); });

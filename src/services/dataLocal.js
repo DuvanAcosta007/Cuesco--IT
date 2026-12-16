@@ -54,16 +54,48 @@ export function historialEquipo(equipoId) {
   };
 }
 
-// Un equipo con historial no se borra: se da de baja para conservar la trazabilidad.
+// El superadministrador borra el equipo con todo lo que depende de él: sus actas, órdenes y documentos.
+// Donde iba como accesorio de otra acta, solo se le quita de la lista.
 export function eliminarEquipo(id) {
-  const { actas: a, ordenes: o } = historialEquipo(id);
-  if (a.length || o.length) {
-    return { ok: false, error: 'El equipo tiene actas u órdenes asociadas. Mejor cámbialo a "Dado de baja".' };
+  for (const a of actas.listar()) {
+    if (a.equipoId === id) {
+      actas.eliminar(a.id);
+      borrarDocumentosDe('acta', a.id);
+    } else if ((a.accesorios ?? []).some((x) => x.equipoId === id)) {
+      actas.actualizar(a.id, { accesorios: a.accesorios.filter((x) => x.equipoId !== id) });
+    }
   }
+  ordenes.listar().filter((o) => o.equipoId === id).forEach((o) => ordenes.eliminar(o.id));
   equipos.eliminar(id);
   borrarDocumentosDe('equipo', id);
   return { ok: true };
 }
+
+// Qué se borraría junto con el registro (para el aviso de confirmación).
+export function impactoEliminacion(entidad, id) {
+  const docs = (e, i) => documentosGuardados().filter((d) => d.entidad === e && d.entidadId === i).length;
+  if (entidad === 'acta') {
+    const a = actas.obtener(id);
+    return { ok: true, impacto: { actas: 0, ordenes: 0, comoAccesorio: 0, firmada: estadoFirma(a) === 'verificada', documentos: docs('acta', id) } };
+  }
+  const delEquipo = actas.listar().filter((a) => a.equipoId === id);
+  return {
+    ok: true,
+    impacto: {
+      actas: delEquipo.length,
+      actasFirmadas: delEquipo.filter((a) => estadoFirma(a) === 'verificada').length,
+      comoAccesorio: actas.listar().filter((a) => a.equipoId !== id && (a.accesorios ?? []).some((x) => x.equipoId === id)).length,
+      ordenes: ordenes.listar().filter((o) => o.equipoId === id).length,
+      documentos: docs('equipo', id) + delEquipo.reduce((n, a) => n + docs('acta', a.id), 0),
+    },
+  };
+}
+
+// En modo demostración la única cuenta es el superadministrador: no hay solicitudes que pedir ni resolver.
+export const listarEliminaciones = () => ({ ok: true, datos: [] });
+export const solicitarEliminacion = () => ({ ok: false, error: 'En modo demostración puedes eliminar directamente.' });
+export const resolverEliminacion = () => ({ ok: false, error: 'En modo demostración no hay solicitudes.' });
+export const retirarEliminacion = () => ({ ok: false, error: 'En modo demostración no hay solicitudes.' });
 
 export function guardarEquipo(id, datos) {
   if (id) {

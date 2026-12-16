@@ -13,7 +13,7 @@ export async function sembrar({ clave = process.env.ADMIN_CLAVE_INICIAL ?? 'admi
   const cliente = await pool.connect();
   try {
     await cliente.query('BEGIN');
-    await cliente.query('TRUNCATE bitacora, documentos, firmas_historial, enlaces_firma, ordenes, actas, equipos, usuarios RESTART IDENTITY CASCADE');
+    await cliente.query('TRUNCATE bitacora, solicitudes_eliminacion, documentos, firmas_historial, enlaces_firma, ordenes, actas, equipos, usuarios RESTART IDENTITY CASCADE');
     const hash = await bcrypt.hash(clave, 12);
     await cliente.query(
       "INSERT INTO usuarios (nombre, usuario, cedula, cargo, clave_hash, rol) VALUES ('Duvan Acosta', 'admin', '1000000000', 'Administrador de sistemas', $1, 'superadmin')", [hash]);

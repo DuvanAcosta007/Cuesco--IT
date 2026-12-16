@@ -4,6 +4,8 @@ import { config } from '../config.js';
 import { consulta, transaccion } from '../db.js';
 import { conflicto, noEncontrado } from '../errores.js';
 import { registrar } from '../servicios/bitacora.js';
+import { soloSuperadmin } from '../middleware/auth.js';
+import { borrarActaConTransaccion, impactoActa } from '../servicios/eliminacion.js';
 import { modeloActa } from '../servicios/modelos.js';
 import { cifrar, descifrar, nuevoToken, sha256 } from '../servicios/seguridad.js';
 import { actaSchema, idSchema, texto, textoOpcional } from '../validacion.js';
@@ -77,14 +79,14 @@ rutasActas.post('/', async (req, res) => {
   res.status(201).json(modeloActa(acta));
 });
 
-rutasActas.delete('/:id', async (req, res) => {
-  const id = idSchema.parse(req.params.id);
-  const acta = await obtener(id);
-  if (!acta) throw noEncontrado('El acta');
-  if (acta.estado_firma === 'verificada') throw conflicto('Un acta firmada y verificada no se puede eliminar.');
-  await consulta('DELETE FROM actas WHERE id = $1', [id]);
-  await registrar({ usuario: req.usuario, accion: 'acta_eliminada', entidad: 'acta', entidadId: id, detalle: { tipo: acta.tipo, colaborador: acta.colaborador }, ip: req.ip });
-  res.json({ ok: true });
+rutasActas.get('/:id/impacto', async (req, res) => {
+  res.json(await impactoActa(idSchema.parse(req.params.id), { query: consulta }));
+});
+
+// Solo el superadministrador borra (incluso un acta firmada). Los colaboradores piden la eliminación en /api/eliminaciones.
+rutasActas.delete('/:id', soloSuperadmin, async (req, res) => {
+  const impacto = await borrarActaConTransaccion(idSchema.parse(req.params.id), { usuario: req.usuario, ip: req.ip });
+  res.json({ ok: true, impacto });
 });
 
 rutasActas.patch('/:id/contacto', async (req, res) => {

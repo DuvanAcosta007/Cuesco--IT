@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { esAdministrador } from '../services/usuarios';
+import { esAdministrador, esSuperadmin } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
@@ -8,8 +8,9 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
-import ConfirmModal from '../components/ui/ConfirmModal';
-import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, serieDuplicada } from '../services/data';
+import ConfirmarEliminacion from '../components/ConfirmarEliminacion';
+import SolicitarEliminacion from '../components/SolicitarEliminacion';
+import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, impactoEliminacion, serieDuplicada, solicitarEliminacion } from '../services/data';
 import { AREAS, ESTADOS_EQUIPO, PREDETERMINADOS_TIPO, TIPOS_CON_LINEA, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
 import { codigoEquipo, coincide, exportarCSV, fmtFecha, fmtTelefono, marcaModelo } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
@@ -29,6 +30,7 @@ const FORM_VACIO = { tipo: TIPOS_EQUIPO[0], marca: '', modelo: '', serie: '', te
 function EquiposContenido({ user }) {
   const { notificar } = useToast();
   const esAdmin = esAdministrador(user);
+  const esSuper = esSuperadmin(user);
 
   const [lista, setLista] = useState(() => equipos.listar());
   const [busqueda, setBusqueda] = useState('');
@@ -38,6 +40,8 @@ function EquiposContenido({ user }) {
   const { form, setForm, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [editandoId, setEditandoId] = useState(null);
   const [porEliminar, setPorEliminar] = useState(null);
+  const [impacto, setImpacto] = useState(null);
+  const [porSolicitar, setPorSolicitar] = useState(null);
   const [hojaDeVida, setHojaDeVida] = useState(null);
   const [conDocumentos, setConDocumentos] = useState(null);
   const [adjuntos, setAdjuntos] = useState([]); // documentos que se cargan al guardar el equipo
@@ -119,6 +123,23 @@ function EquiposContenido({ user }) {
     notificar(editandoId ? `Equipo actualizado${conDocs}.` : `Equipo ${codigoEquipo(res.equipo.id)} registrado${conDocs}.`, 'exito');
     cerrar();
     refrescar();
+  };
+
+  // El superadministrador borra (tras ver qué más se pierde); el colaborador solo puede pedirlo.
+  const pedirEliminar = async (e) => {
+    setImpacto(null);
+    setPorEliminar(e);
+    const r = await impactoEliminacion('equipo', e.id);
+    setImpacto(r.ok ? r.impacto : { actas: 0, ordenes: 0, documentos: 0 });
+  };
+
+  const enviarSolicitud = async (motivo) => {
+    const r = await solicitarEliminacion('equipo', porSolicitar.id, motivo);
+    if (r.ok) {
+      setPorSolicitar(null);
+      notificar('Solicitud enviada. El superadministrador debe aprobarla.', 'exito');
+    }
+    return r;
   };
 
   const confirmarEliminar = async () => {
@@ -204,7 +225,8 @@ function EquiposContenido({ user }) {
                   <Button variante="secundario" tamano="sm" onClick={() => setConDocumentos(e)}>Documentos</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => setHojaDeVida(e)}>Hoja de vida</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => abrirEditar(e)}>Editar</Button>
-                  {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(e)}>Eliminar</Button>}
+                  {esSuper && <Button variante="peligroSuave" tamano="sm" onClick={() => pedirEliminar(e)}>Eliminar</Button>}
+                  {esAdmin && !esSuper && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorSolicitar(e)}>Solicitar eliminación</Button>}
                 </div>
               </Celda>
             </>
@@ -295,13 +317,20 @@ function EquiposContenido({ user }) {
         )}
       </Modal>
 
-      <ConfirmModal
+      <ConfirmarEliminacion
         abierto={porEliminar !== null}
-        titulo="Eliminar equipo"
-        mensaje={porEliminar ? `¿Eliminar ${codigoEquipo(porEliminar.id)} (${porEliminar.tipo} ${marcaModelo(porEliminar)})? También se borran sus documentos cargados. Esta acción no se puede deshacer.` : ''}
-        textoConfirmar="Eliminar"
+        entidad="equipo"
+        nombre={porEliminar ? `${codigoEquipo(porEliminar.id)} (${porEliminar.tipo} ${marcaModelo(porEliminar)})` : ''}
+        impacto={impacto}
         onConfirmar={confirmarEliminar}
         onCancelar={() => setPorEliminar(null)}
+      />
+      <SolicitarEliminacion
+        abierto={porSolicitar !== null}
+        entidad="equipo"
+        nombre={porSolicitar ? `${codigoEquipo(porSolicitar.id)} (${porSolicitar.tipo} ${marcaModelo(porSolicitar)})` : ''}
+        onEnviar={enviarSolicitud}
+        onCancelar={() => setPorSolicitar(null)}
       />
     </>
   );

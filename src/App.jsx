@@ -26,6 +26,7 @@ const Equipos = lazy(cargadores.equipos);
 const Actas = lazy(cargadores.actas);
 const Mantenimientos = lazy(cargadores.mantenimientos);
 const Usuarios = lazy(cargadores.usuarios);
+const Eliminaciones = lazy(cargadores.eliminaciones);
 const Cuenta = lazy(cargadores.cuenta);
 const FirmarActa = lazy(cargadores.firmar);
 
@@ -40,6 +41,7 @@ const RUTAS = {
   actas: { Pagina: Actas, titulo: 'Actas' },
   mantenimientos: { Pagina: Mantenimientos, titulo: 'Mantenimientos' },
   usuarios: { Pagina: Usuarios, titulo: 'Solicitudes de acceso', soloSuperadmin: true },
+  eliminaciones: { Pagina: Eliminaciones, titulo: 'Eliminaciones' },
   cuenta: { Pagina: Cuenta, titulo: 'Mi cuenta' },
   'no-encontrada': { Pagina: NoEncontrada, titulo: 'Página no encontrada', publica: true },
   // Enlace que recibe el colaborador (#/firmar/<token>): pública y sin menú, solo ve su acta

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { pool } from '../src/db.js';
 
 export async function limpiarDatos({ bitacora = false } = {}) {
-  const tablas = ['documentos', 'enlaces_firma', 'firmas_historial', 'ordenes', 'actas', 'equipos', ...(bitacora ? ['bitacora'] : [])];
+  const tablas = ['solicitudes_eliminacion', 'documentos', 'enlaces_firma', 'firmas_historial', 'ordenes', 'actas', 'equipos', ...(bitacora ? ['bitacora'] : [])];
   await pool.query(`TRUNCATE ${tablas.join(', ')} RESTART IDENTITY CASCADE`);
   return tablas;
 }

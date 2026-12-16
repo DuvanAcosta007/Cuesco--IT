@@ -51,6 +51,31 @@ export async function guardarEquipo(id, datos) {
 
 export const eliminarEquipo = (id) => escribir(DELETE(`/equipos/${id}`));
 
+// Qué se borraría junto con el registro (para el aviso de confirmación).
+export async function impactoEliminacion(entidad, id) {
+  const r = await GET(`/${entidad === 'equipo' ? 'equipos' : 'actas'}/${id}/impacto`);
+  return r.ok ? { ok: true, impacto: r.datos } : { ok: false, error: r.error };
+}
+
+// Solicitudes de eliminación: el colaborador pide, el superadministrador decide.
+export async function listarEliminaciones() {
+  const r = await GET('/eliminaciones');
+  return r.ok ? { ok: true, datos: r.datos } : { ok: false, error: r.error };
+}
+export async function solicitarEliminacion(entidad, entidadId, motivo) {
+  const r = await POST('/eliminaciones', { entidad, entidadId, motivo });
+  return r.ok ? { ok: true, solicitud: r.datos } : { ok: false, error: r.error };
+}
+// decision: 'aprobar' (borra de verdad) o 'rechazar'
+export async function resolverEliminacion(id, decision, nota = '') {
+  const r = await escribir(PATCH(`/eliminaciones/${id}`, { decision, nota }));
+  return r.ok ? { ok: true } : { ok: false, error: r.error };
+}
+export async function retirarEliminacion(id) {
+  const r = await DELETE(`/eliminaciones/${id}`);
+  return r.ok ? { ok: true } : { ok: false, error: r.error };
+}
+
 // ---------- Actas ----------
 
 export async function registrarActa(datos) {

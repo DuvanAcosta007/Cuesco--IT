@@ -34,10 +34,9 @@ describe('Accesorios en las actas', () => {
     assert.equal(lista.find((x) => x.id === monitor.id).estado, 'Disponible');
   });
 
-  test('el acta aparece en la hoja de vida de cada accesorio y este no se puede borrar', async () => {
+  test('el acta aparece en la hoja de vida de cada accesorio', async () => {
     const h = await api('GET', `/equipos/${teclado.id}/historial`, undefined, token);
     assert.equal(h.cuerpo.actas.length, 1);
-    assert.equal((await api('DELETE', `/equipos/${teclado.id}`, undefined, token)).estado, 409);
     assert.equal((await api('GET', `/equipos/${tecladoOtro.id}/historial`, undefined, token)).cuerpo.actas.length, 0);
   });
 

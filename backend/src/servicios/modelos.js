@@ -34,3 +34,9 @@ export const modeloDocumento = (d) => ({
   id: d.id, entidad: d.equipo_id ? 'equipo' : 'acta', entidadId: d.equipo_id ?? d.acta_id, nombre: d.nombre, tipo: d.tipo_mime,
   tamano: d.tamano, subidoPor: d.subido_por, creadoEn: iso(d.creado_en),
 });
+
+export const modeloSolicitud = (s) => ({
+  id: s.id, entidad: s.entidad, entidadId: s.entidad_id, descripcion: s.descripcion, motivo: s.motivo,
+  solicitadoPor: s.solicitado_por, solicitadoPorId: s.solicitado_por_id, solicitadoEn: iso(s.solicitado_en),
+  estado: s.estado, resueltoPor: s.resuelto_por, resueltoEn: iso(s.resuelto_en), nota: s.nota,
+});

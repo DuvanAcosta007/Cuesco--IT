@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { consulta } from '../db.js';
 import { conflicto, noEncontrado } from '../errores.js';
 import { registrar } from '../servicios/bitacora.js';
+import { soloSuperadmin } from '../middleware/auth.js';
+import { borrarEquipoConTransaccion, impactoEquipo } from '../servicios/eliminacion.js';
 import { modeloActa, modeloEquipo, modeloOrden } from '../servicios/modelos.js';
 import { COLUMNAS_ACTA } from './actas.js';
 import { equipoSchema, idSchema } from '../validacion.js';
@@ -61,15 +63,14 @@ rutasEquipos.put('/:id', async (req, res) => {
   }
 });
 
-// Un equipo con historial no se borra: se da de baja para conservar la trazabilidad.
-rutasEquipos.delete('/:id', async (req, res) => {
-  const id = idSchema.parse(req.params.id);
-  const { rows } = await consulta(
-    'SELECT (SELECT count(*) FROM actas WHERE equipo_id = $1 OR accesorios @> $2::jsonb) AS a, (SELECT count(*) FROM ordenes WHERE equipo_id = $1) AS o',
-    [id, JSON.stringify([{ equipoId: id }])]);
-  if (Number(rows[0].a) || Number(rows[0].o)) throw conflicto('El equipo tiene actas u órdenes asociadas. Mejor cámbialo a "Dado de baja".');
-  const r = await consulta('DELETE FROM equipos WHERE id = $1 RETURNING serie', [id]);
-  if (!r.rows[0]) throw noEncontrado('El equipo');
-  await registrar({ usuario: req.usuario, accion: 'equipo_eliminado', entidad: 'equipo', entidadId: id, detalle: { serie: r.rows[0].serie }, ip: req.ip });
-  res.json({ ok: true });
+// Qué se borraría junto con el equipo (para el aviso de confirmación).
+rutasEquipos.get('/:id/impacto', async (req, res) => {
+  res.json(await impactoEquipo(idSchema.parse(req.params.id), { query: consulta }));
+});
+
+// Solo el superadministrador borra, y se lleva consigo las actas, órdenes y documentos del equipo.
+// Los colaboradores piden la eliminación en /api/eliminaciones.
+rutasEquipos.delete('/:id', soloSuperadmin, async (req, res) => {
+  const impacto = await borrarEquipoConTransaccion(idSchema.parse(req.params.id), { usuario: req.usuario, ip: req.ip });
+  res.json({ ok: true, impacto });
 });

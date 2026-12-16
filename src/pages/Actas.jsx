@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { esAdministrador } from '../services/usuarios';
+import { esAdministrador, esSuperadmin } from '../services/usuarios';
 import { enfocarPrimerError } from '../utils/formularios';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
@@ -7,8 +7,9 @@ import Input from '../components/ui/Input';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
-import ConfirmModal from '../components/ui/ConfirmModal';
-import { actas, detalleActa, eliminarActa, equipos, registrarActa } from '../services/data';
+import ConfirmarEliminacion from '../components/ConfirmarEliminacion';
+import SolicitarEliminacion from '../components/SolicitarEliminacion';
+import { actas, detalleActa, eliminarActa, equipos, impactoEliminacion, registrarActa, solicitarEliminacion } from '../services/data';
 import AdjuntosNuevos from '../components/AdjuntosNuevos';
 import { subirAdjuntos } from '../utils/adjuntos';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
@@ -31,6 +32,7 @@ const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', accesorios: {}, equipo
 function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
   const esAdmin = esAdministrador(user);
+  const esSuper = esSuperadmin(user);
 
   const [lista, setLista] = useState(() => actas.listar());
   const [busqueda, setBusqueda] = useState('');
@@ -48,6 +50,8 @@ function ActasContenido({ user, onNavigate }) {
 
   const { form, setForm, errores, setErrores, abrir, cerrar, cambiar } = useFormulario();
   const [porEliminar, setPorEliminar] = useState(null);
+  const [impacto, setImpacto] = useState(null);
+  const [porSolicitar, setPorSolicitar] = useState(null);
   const [paraEnviar, setParaEnviar] = useState(null);
   const [paraRevisar, setParaRevisar] = useState(null);
   const [conDocumentos, setConDocumentos] = useState(null);
@@ -148,6 +152,23 @@ function ActasContenido({ user, onNavigate }) {
   // La lista no trae la imagen de la firma (pesa): se pide el detalle al abrir la revisión.
   const revisar = async (a) => setParaRevisar(await detalleActa(a.id));
 
+  // El superadministrador borra (tras ver qué más se pierde); el colaborador solo puede pedirlo.
+  const pedirEliminar = async (a) => {
+    setImpacto(null);
+    setPorEliminar(a);
+    const r = await impactoEliminacion('acta', a.id);
+    setImpacto(r.ok ? r.impacto : { documentos: 0 });
+  };
+
+  const enviarSolicitud = async (motivo) => {
+    const r = await solicitarEliminacion('acta', porSolicitar.id, motivo);
+    if (r.ok) {
+      setPorSolicitar(null);
+      notificar('Solicitud enviada. El superadministrador debe aprobarla.', 'exito');
+    }
+    return r;
+  };
+
   const confirmarEliminar = async () => {
     const res = await eliminarActa(porEliminar.id);
     setPorEliminar(null);
@@ -243,7 +264,8 @@ function ActasContenido({ user, onNavigate }) {
                   {estadoFirma(a) === 'verificada' && (a.firma || a.tieneFirma) && <Button variante="secundario" tamano="sm" onClick={() => revisar(a)}>Ver firma</Button>}
                   <Button variante="secundario" tamano="sm" onClick={() => setConDocumentos(a)}>Documentos</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
-                  {esAdmin && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorEliminar(a)}>Eliminar</Button>}
+                  {esSuper && <Button variante="peligroSuave" tamano="sm" onClick={() => pedirEliminar(a)}>Eliminar</Button>}
+                  {esAdmin && !esSuper && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorSolicitar(a)}>Solicitar eliminación</Button>}
                 </div>
               </Celda>
             </>
@@ -345,13 +367,20 @@ function ActasContenido({ user, onNavigate }) {
       {paraEnviar && <ModalEnviarFirma acta={paraEnviar} onCerrar={() => setParaEnviar(null)} onCambio={refrescar} />}
       {paraRevisar && <ModalVerificarFirma acta={paraRevisar} user={user} onCerrar={() => setParaRevisar(null)} onCambio={refrescar} />}
 
-      <ConfirmModal
+      <ConfirmarEliminacion
         abierto={porEliminar !== null}
-        titulo="Eliminar acta"
-        mensaje={porEliminar ? `¿Eliminar el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}? También se borran los documentos cargados a esta acta. Esta acción no se puede deshacer y no cambia el estado del equipo.` : ''}
-        textoConfirmar="Eliminar"
+        entidad="acta"
+        nombre={porEliminar ? `el acta ${codigoActa(porEliminar.id)} de ${porEliminar.colaborador}` : ''}
+        impacto={impacto}
         onConfirmar={confirmarEliminar}
         onCancelar={() => setPorEliminar(null)}
+      />
+      <SolicitarEliminacion
+        abierto={porSolicitar !== null}
+        entidad="acta"
+        nombre={porSolicitar ? `el acta ${codigoActa(porSolicitar.id)} de ${porSolicitar.colaborador}` : ''}
+        onEnviar={enviarSolicitud}
+        onCancelar={() => setPorSolicitar(null)}
       />
     </>
   );

@@ -226,12 +226,8 @@ describe('Equipos', () => {
     assert.equal((await api('PUT', '/equipos/99999', nuevo, token)).estado, 404);
   });
 
-  test('un equipo con historial no se borra; uno sin historial sí', async () => {
+  test('el superadmin borra un equipo (con historial incluido); borrar dos veces da 404', async () => {
     const lista = (await api('GET', '/equipos', undefined, token)).cuerpo;
-    const conHistorial = lista.find((x) => x.serie === 'DL-5440-8841');
-    const r = await api('DELETE', `/equipos/${conHistorial.id}`, undefined, token);
-    assert.equal(r.estado, 409);
-    assert.match(r.cuerpo.error, /Dado de baja/);
     const libre = lista.find((x) => x.serie === 'LN-E14-2209');
     assert.equal((await api('DELETE', `/equipos/${libre.id}`, undefined, token)).estado, 200);
     assert.equal((await api('DELETE', `/equipos/${libre.id}`, undefined, token)).estado, 404);
@@ -299,10 +295,8 @@ describe('Actas', () => {
     assert.ok(Array.isArray(d.cuerpo.historialFirmas));
   });
 
-  test('un acta verificada no se elimina; una pendiente sí', async () => {
+  test('el superadmin elimina un acta pendiente', async () => {
     const lista = (await api('GET', '/actas', undefined, token)).cuerpo;
-    const firmada = lista.find((a) => a.estadoFirma === 'verificada');
-    assert.equal((await api('DELETE', `/actas/${firmada.id}`, undefined, token)).estado, 409);
     const pendiente = lista.find((a) => a.estadoFirma === 'pendiente' && a.colaborador === 'Laura Pérez');
     assert.equal((await api('DELETE', `/actas/${pendiente.id}`, undefined, token)).estado, 200);
   });

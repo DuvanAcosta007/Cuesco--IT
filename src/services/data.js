@@ -12,4 +12,5 @@ export const {
   registrarActa, eliminarActa, detalleActa, generarEnlaceFirma, guardarContacto, estadoEnlace, abrirConCedula, firmarConToken,
   verificarFirma, rechazarFirma, registrarOrden, editarOrden, cambiarEstadoOrden, eliminarOrden, restablecerDemo, cargarDatos,
   listarDocumentos, subirDocumento, descargarDocumento, eliminarDocumento,
+  impactoEliminacion, listarEliminaciones, solicitarEliminacion, resolverEliminacion, retirarEliminacion,
 } = m;

@@ -1,7 +1,7 @@
 export default function Logo() {
   return (
     <span className="flex items-center gap-3">
-      <span className="w-9 h-9 rounded-xl bg-brand-900 border border-brand-600 flex items-center justify-center font-bold text-accent-400 text-xs">
+      <span aria-hidden="true" className="w-9 h-9 rounded-xl bg-brand-900 border border-brand-600 flex items-center justify-center font-bold text-accent-400 text-xs">
         CP
       </span>
       <span className="text-white font-bold tracking-tight">

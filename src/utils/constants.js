@@ -1,15 +1,40 @@
 export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
 
+// Equipos que maneja la planta. Los tres últimos de impresión traen marca y modelo ya definidos.
 export const TIPOS_EQUIPO = [
+  'PC de mesa',
   'Laptop',
-  'PC de escritorio',
-  'Impresora',
-  'Radio',
-  'Báscula / Terminal',
+  'Mouse',
+  'Teclado',
+  'Monitor',
+  'Cargador de laptop',
+  'UPS',
+  'Base refrigerante',
+  'Impresora Kyocera',
+  'Impresora Epson L3210',
+  'Escáner Epson DS-790WN',
   'Tablet',
-  'Switch / Red',
-  'Otro',
+  'Teléfono',
 ];
+
+// Accesorios que se entregan junto con el equipo principal en un acta (cada uno se elige del inventario, es opcional).
+export const ACCESORIOS_POR_TIPO = {
+  'PC de mesa': ['Teclado', 'Mouse'],
+  Laptop: ['Monitor', 'Teclado', 'Mouse', 'Base refrigerante'],
+};
+
+// Estos tipos llevan línea telefónica: piden el número de teléfono (obligatorio).
+export const TIPOS_CON_LINEA = ['Teléfono', 'Tablet'];
+
+// Marca y modelo que se rellenan solos al elegir el tipo (se pueden corregir).
+export const PREDETERMINADOS_TIPO = {
+  'Impresora Kyocera': { marca: 'Kyocera' },
+  'Impresora Epson L3210': { marca: 'Epson', modelo: 'L3210' },
+  'Escáner Epson DS-790WN': { marca: 'Epson', modelo: 'DS-790WN' },
+};
+
+// Lista de tipos para formularios y filtros: la oficial más los que ya existan en el inventario (datos antiguos).
+export const tiposConExistentes = (existentes = []) => [...TIPOS_EQUIPO, ...[...new Set(existentes)].filter((t) => t && !TIPOS_EQUIPO.includes(t)).sort()];
 
 export const AREAS = [
   'Administración',
@@ -44,4 +69,4 @@ export const TONO_TIPO_ACTA = {
 export const TONO_TIPO_ORDEN = { Preventivo: 'verde', Correctivo: 'rojo' };
 export const TONO_ESTADO_ORDEN = { Abierta: 'ambar', 'En proceso': 'azul', Cerrada: 'verde' };
 
-export const ROLES = { admin: 'Administrador', tecnico: 'Técnico' };
+export const ROLES = { superadmin: 'Superadministrador', admin: 'Administrador', tecnico: 'Técnico' };

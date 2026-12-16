@@ -6,13 +6,101 @@
     <meta name="description" content="CuescoIT PALMA: control e inventario técnico de equipos, actas y mantenimientos de la planta." />
     <meta name="theme-color" content="#065f46" />
     <link rel="icon" type="image/svg+xml" href="/cuescoit.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Aplica el tema guardado antes de pintar, para que no parpadee entre claro y oscuro -->
+    <script>
+      try {
+        var a = JSON.parse(localStorage.getItem('cuescoit-accesibilidad')) || {};
+        var oscuro = a.tema === 'oscuro' || (a.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.tema = oscuro ? 'oscuro' : 'claro';
+        if (a.texto) document.documentElement.dataset.texto = a.texto;
+        if (a.movimiento) document.documentElement.dataset.movimiento = 'reducido';
+      } catch (e) {}
+    </script>
+    <!-- Animación de carga inicial (Extractora El Estero). Vive aquí, fuera de React, para verse
+         al instante y no depender de que cargue el resto de la aplicación. Capas en /public/capas-estero. -->
+    <style>
+      html .splash-estero{position:fixed;inset:0;background:#fff;display:flex;align-items:center;justify-content:center;z-index:99999;transition:opacity .4s ease,visibility .4s ease}
+      html .splash-estero.oculto{opacity:0;visibility:hidden}
+      html .splash-estero .escena{position:relative;width:min(612px,92vw);aspect-ratio:612/408}
+      html .splash-estero .capa{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation-fill-mode:forwards;user-select:none;-webkit-user-drag:none}
+      @media (prefers-reduced-motion:reduce){html .splash-estero .capa{animation-duration:.01s!important;animation-delay:0s!important}}
+      html[data-movimiento='reducido'] .splash-estero .capa{animation-duration:.01s!important;animation-delay:0s!important}
+      .estero-engranaje{transform-origin:26.5% 52%;animation:e-gira 1.8s cubic-bezier(.2,.8,.3,1.1) 0s}
+      .estero-palma{transform-origin:26.5% 64%;animation:e-palma 1.5s cubic-bezier(.3,1.35,.5,1) .55s}
+      .estero-gota{transform-origin:26.1% 56%;animation:e-gota 1.5s ease-in 1.65s}
+      .estero-nombre{animation:e-nombre 1.1s ease-out 2s}
+      .estero-lema{animation:e-lema 1s ease-out 2.75s}
+      @keyframes e-gira{from{opacity:0;transform:rotate(-270deg) scale(.5)}30%{opacity:1}to{opacity:1;transform:none}}
+      @keyframes e-palma{from{opacity:1;transform:scale(.15)}to{opacity:1;transform:none}}
+      @keyframes e-gota{0%{opacity:1;transform:translateY(-30%) scale(.7,1.2)}45%{transform:translateY(0) scale(1.2,.8)}65%{transform:scale(.95,1.08);filter:drop-shadow(0 0 8px #ffb347) brightness(1.2)}100%{opacity:1;transform:none;filter:none}}
+      @keyframes e-nombre{from{opacity:1;clip-path:inset(0 60% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+      @keyframes e-lema{from{opacity:1;clip-path:inset(0 60% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+      /* Mientras la pantalla de carga está activa, el logo fijo de Inicio espera oculto: llega "volando" desde el centro */
+      html.splash-activo #logo-hero{opacity:0}
+    </style>
     <title>CuescoIT PALMA · Control e Inventario Técnico</title>
   </head>
   <body>
+    <div id="preloader" class="splash-estero" role="status" aria-label="Cargando CuescoIT PALMA">
+      <div class="escena" aria-hidden="true">
+        <img class="capa estero-engranaje" src="/capas-estero/estero-engranaje.webp" alt="" />
+        <img class="capa estero-palma" src="/capas-estero/estero-palma.webp" alt="" />
+        <img class="capa estero-gota" src="/capas-estero/estero-gota.webp" alt="" />
+        <img class="capa estero-nombre" src="/capas-estero/estero-nombre.webp" alt="" />
+        <img class="capa estero-lema" src="/capas-estero/estero-lema.webp" alt="" />
+      </div>
+    </div>
     <div id="root"></div>
+    <script>
+      /* Quita la animación cuando se cumplen TRES cosas: la página cargó, todos los módulos de la
+         aplicación están listos (evento "app-lista", ver src/paginas.js) y pasaron al menos 5 s para que
+         se aprecie el logo y el lema. Tope de 10 s por si algún recurso externo (fuentes) tarda de más. */
+      (function () {
+        var inicio = Date.now(), MINIMO = /^#\/firmar\//.test(location.hash) ? 1800 : 5000, TOPE = 10000, quitada = false;
+        var cargada = document.readyState === 'complete', lista = !!window.__appLista;
+        var CAJA = { x: 85, y: 134, w: 463 }; /* recuadro del logo dentro de la escena de 612x408 (px de las capas) */
+        document.documentElement.classList.add('splash-activo');
+        function quitar() {
+          if (quitada) return;
+          quitada = true;
+          var p = document.getElementById('preloader');
+          if (!p) return;
+          var esc = p.querySelector('.escena');
+          var destino = document.getElementById('logo-hero'); /* solo existe en Inicio */
+          var reducido = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.movimiento === 'reducido';
+          function fin() {
+            p.remove();
+            document.documentElement.classList.remove('splash-activo');
+          }
+          if (destino && esc && !reducido) {
+            var r = esc.getBoundingClientRect(), d = destino.getBoundingClientRect();
+            if (d.width > 0 && d.bottom > 0 && d.top < innerHeight) {
+              /* El logo no desaparece: se encoge y se acomoda en su lugar de la página mientras el fondo se desvanece */
+              var k = r.width / 612, S = d.width / (CAJA.w * k);
+              var dx = d.left - r.left - CAJA.x * k * S, dy = d.top - r.top - CAJA.y * k * S;
+              p.style.pointerEvents = 'none';
+              esc.style.transformOrigin = '0 0';
+              esc.style.transition = 'transform 1.1s cubic-bezier(.65,0,.25,1)';
+              p.style.transition = 'background-color .9s ease .1s';
+              void p.offsetWidth;
+              p.style.backgroundColor = 'transparent';
+              esc.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + S + ')';
+              setTimeout(fin, 1150);
+              return;
+            }
+          }
+          p.classList.add('oculto');
+          setTimeout(fin, 450);
+        }
+        function revisar() {
+          if (cargada && lista) setTimeout(quitar, Math.max(0, MINIMO - (Date.now() - inicio)));
+        }
+        window.addEventListener('load', function () { cargada = true; revisar(); });
+        window.addEventListener('app-lista', function () { lista = true; revisar(); });
+        revisar();
+        setTimeout(quitar, TOPE);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -1,49 +1,8 @@
-// Autenticación de demostración (sin servidor). Con backend, estas tres funciones
-// pasan a ser llamadas a la API y el hash lo hace el servidor.
-import { usuarios } from './data';
-import { sha256 } from '../utils/hash';
+// Fachada de autenticación (ver data.js): backend real o demostración local según VITE_API_URL.
+import { MODO_API } from './api';
+import * as local from './authLocal';
+import * as remoto from './authApi';
 
-const hashClave = (usuario, clave) => sha256(`${usuario.toLowerCase()}:${clave}`);
-const MIN_CLAVE = 6;
+const m = MODO_API ? remoto : local;
 
-const sinClave = ({ id, nombre, usuario, cargo, rol }) => ({ id, nombre, usuario, cargo, rol });
-
-const buscar = (identificador) => {
-  const q = identificador.trim().toLowerCase();
-  return usuarios.listar().find((u) => u.usuario.toLowerCase() === q || u.cedula === q) ?? null;
-};
-
-export function iniciarSesion(identificador, clave) {
-  const u = buscar(identificador);
-  if (!u || u.claveHash !== hashClave(u.usuario, clave)) {
-    return { ok: false, error: 'Usuario o contraseña incorrectos.' };
-  }
-  return { ok: true, usuario: sinClave(u) };
-}
-
-export function registrarUsuario({ nombre, cedula, cargo, clave }) {
-  if (!/^\d{5,12}$/.test(cedula.trim())) return { ok: false, campo: 'cedula', error: 'La cédula debe tener entre 5 y 12 dígitos.' };
-  if (buscar(cedula)) return { ok: false, campo: 'cedula', error: 'Ya existe un usuario con esa cédula.' };
-  if (clave.length < MIN_CLAVE) return { ok: false, campo: 'clave', error: `La contraseña debe tener mínimo ${MIN_CLAVE} caracteres.` };
-
-  const usuario = cedula.trim();
-  usuarios.crear({
-    nombre: nombre.trim(),
-    usuario,
-    cedula: usuario,
-    cargo: cargo.trim(),
-    rol: 'tecnico',
-    claveHash: hashClave(usuario, clave),
-  });
-  return { ok: true };
-}
-
-export function restablecerClave(cedula, nuevaClave) {
-  const u = buscar(cedula);
-  if (!u) return { ok: false, campo: 'cedula', error: 'No hay ningún usuario con esa cédula.' };
-  if (nuevaClave.length < MIN_CLAVE) return { ok: false, campo: 'clave', error: `La contraseña debe tener mínimo ${MIN_CLAVE} caracteres.` };
-  usuarios.actualizar(u.id, { claveHash: hashClave(u.usuario, nuevaClave) });
-  return { ok: true };
-}
-
-export { MIN_CLAVE };
+export const { errorConfirmacion, iniciarSesion, registrarUsuario, actualizarCuenta, restablecerClave, restaurarSesion, cerrarSesion } = m;

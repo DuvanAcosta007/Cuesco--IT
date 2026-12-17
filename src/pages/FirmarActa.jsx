@@ -6,7 +6,7 @@ import LogoAnimado from '../components/ui/LogoAnimado';
 import LienzoFirma from '../components/LienzoFirma';
 import { abrirConCedula, estadoEnlace, firmarConToken } from '../services/data';
 import { huellaActa, procesarImagenFirma } from '../utils/firma';
-import { codigoActa, fmt } from '../utils/helpers';
+import { codigoActa, fmt, textoAccesorio } from '../utils/helpers';
 
 const Dato = ({ k, v }) => (
   <div className="py-2.5 flex flex-col sm:flex-row sm:gap-4 border-b border-line last:border-0">
@@ -201,7 +201,7 @@ export default function FirmarActa({ parametro: token }) {
                 {acta.ram && <Dato k="Memoria RAM" v={acta.ram} />}
                 {acta.almacenamiento && <Dato k="Almacenamiento" v={acta.almacenamiento} />}
                 {acta.hostname && <Dato k="Hostname" v={acta.hostname} />}
-                {(acta.accesorios ?? []).map((a) => <Dato key={`${a.tipo}-${a.serie}`} k={`Accesorio · ${a.tipo}`} v={`${a.modelo} · Serial ${a.serie}`} />)}
+                {(acta.accesorios ?? []).map((a) => <Dato key={`${a.tipo}-${a.serie}`} k={`Accesorio · ${a.tipo}`} v={textoAccesorio(a)} />)}
                 <Dato k="Observaciones" v={acta.obs || 'Sin observaciones.'} />
               </dl>
               <p className="text-xs text-ink-muted mt-3">

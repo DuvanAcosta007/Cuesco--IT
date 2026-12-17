@@ -1,5 +1,5 @@
 import logoEstero from '../assets/logo-estero.webp';
-import { codigoActa, fmt } from './helpers';
+import { codigoActa, fmt, textoAccesorio } from './helpers';
 import { estadoFirma } from './firma';
 
 // Descarga el acta como un archivo PDF (sin abrir la ventana de impresión), para entregársela al colaborador como evidencia.
@@ -86,7 +86,7 @@ export async function descargarActaPdf(fuente) {
   let n = 3;
   if (acta.accesorios?.length) {
     titulo(`${n++}. Accesorios incluidos con el equipo`);
-    tabla(acta.accesorios.map((a) => [a.tipo, `${a.modelo} · Serial ${a.serie}`]));
+    tabla(acta.accesorios.map((a) => [a.tipo, textoAccesorio(a)]));
   }
   titulo(`${n}. Observaciones y estado del equipo`);
   doc.setFont('helvetica', 'normal').setFontSize(10);

@@ -1,5 +1,5 @@
 import logoEstero from '../assets/logo-estero.webp';
-import { codigoActa, esc, fmt } from './helpers';
+import { codigoActa, esc, fmt, textoAccesorio } from './helpers';
 import { estadoFirma } from './firma';
 
 // Abre una ventana con el acta lista para imprimir o guardar como PDF.
@@ -41,7 +41,7 @@ function escribir(ventana, acta) {
 <h2>2. Datos del equipo</h2>
 <table>${fila('Dispositivo', acta.dispositivo)}${fila('Marca y modelo', acta.modelo)}${fila('Serial', acta.serie)}${acta.ram || acta.almacenamiento ? fila('Memoria RAM', acta.ram) + fila('Almacenamiento', acta.almacenamiento) : ''}${acta.hostname ? fila('Hostname asignado', acta.hostname, 'host') : ''}</table>
 ${acta.accesorios?.length ? `<h2>3. Accesorios incluidos con el equipo</h2>
-<table>${acta.accesorios.map((a) => fila(a.tipo, `${a.modelo} · Serial ${a.serie}`)).join('')}</table>
+<table>${acta.accesorios.map((a) => fila(a.tipo, textoAccesorio(a))).join('')}</table>
 <h2>4. Observaciones y estado del equipo</h2>` : '<h2>3. Observaciones y estado del equipo</h2>'}
 <table><tr><td style="height:70px">${esc(acta.obs) || 'Sin observaciones.'}</td></tr></table>
 <div class="firmas"><div>Técnico responsable<br><strong>${esc(acta.tecnico)}</strong></div><div>${firma}Colaborador<br><strong>${esc(acta.colaborador)}</strong>${verificada}</div></div>

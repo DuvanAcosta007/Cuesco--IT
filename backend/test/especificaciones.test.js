@@ -72,4 +72,28 @@ describe('Hostname de los computadores', () => {
   });
 });
 
+describe('Combo: laptop con teléfono y tablet en una sola acta', () => {
+  const dato = { hostname: 'COOADMEEEMAN', tipo: 'Entrega', colaborador: 'Sherly Castro', cedula: '1126704307', area: 'Sistemas', cargo: 'Coordinadora', obs: '' };
+  test('se entregan y se devuelven juntos, con la línea del teléfono en la foto del acta', async () => {
+    const mk = async (extra) => (await api('POST', '/equipos', { marca: 'X', modelo: 'Y', area: 'Sistemas', ...extra }, token)).cuerpo;
+    const laptop = await mk({ tipo: 'Laptop', serie: 'COMBO-L' });
+    const tel = await mk({ tipo: 'Teléfono', serie: 'COMBO-T', telefono: '3001234567' });
+    const tab = await mk({ tipo: 'Tablet', serie: 'COMBO-B', telefono: '3109876543' });
+    const r = await api('POST', '/actas', { ...dato, equipoId: laptop.id, accesorios: [tel.id, tab.id] }, token);
+    assert.equal(r.estado, 201);
+    assert.deepEqual(r.cuerpo.accesorios.map((a) => a.tipo), ['Teléfono', 'Tablet']);
+    assert.equal(r.cuerpo.accesorios[0].telefono, '3001234567');
+    const equipos = (await api('GET', '/equipos', undefined, token)).cuerpo;
+    for (const e of [laptop, tel, tab]) assert.equal(equipos.find((x) => x.id === e.id).estado, 'Asignado');
+    // El teléfono muestra esa acta en su hoja de vida.
+    const hoja = (await api('GET', `/equipos/${tel.id}/historial`, undefined, token)).cuerpo;
+    assert.equal(hoja.actas.length, 1);
+    const dev = await api('POST', '/actas', { ...dato, tipo: 'Devolución', equipoId: laptop.id, accesorios: [tel.id, tab.id] }, token);
+    assert.equal(dev.estado, 201);
+    const despues = (await api('GET', '/equipos', undefined, token)).cuerpo;
+    for (const e of [laptop, tel, tab]) assert.equal(despues.find((x) => x.id === e.id).estado, 'Disponible');
+    for (const e of [laptop, tel, tab]) await api('DELETE', `/equipos/${e.id}`, undefined, token, CON_CODIGO);
+  });
+});
+
 after(() => cerrar());

@@ -140,7 +140,7 @@ export function registrarActa(datos, usuario) {
   if (conHostname && !/^[A-Z0-9-]{1,15}$/.test(hostname)) return { ok: false, campo: 'hostname', error: 'Solo letras, números y guiones, sin espacios (máximo 15).' };
 
   const acta = actas.crear({
-    accesorios: accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie })),
+    accesorios: accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie, telefono: e.telefono ?? '' })),
     tipo: datos.tipo,
     colaborador: datos.colaborador.trim(),
     cedula: datos.cedula.trim(),
@@ -239,7 +239,7 @@ const datosPublicos = (acta) => ({
   acta: {
     id: acta.id, tipo: acta.tipo, fecha: acta.fecha, colaborador: acta.colaborador, cedulaParcial: cedulaOculta(acta.cedula),
     area: acta.area, cargo: acta.cargo, dispositivo: acta.dispositivo, modelo: acta.modelo, serie: acta.serie, ram: acta.ram ?? '', almacenamiento: acta.almacenamiento ?? '', hostname: acta.hostname ?? '',
-    accesorios: (acta.accesorios ?? []).map(({ tipo, modelo, serie }) => ({ tipo, modelo, serie })),
+    accesorios: (acta.accesorios ?? []).map(({ tipo, modelo, serie, telefono }) => ({ tipo, modelo, serie, telefono: telefono ?? '' })),
     obs: acta.obs, motivoRechazo: acta.motivoRechazo ?? '', fechaFirma: acta.fechaFirma, fechaVerificacion: acta.fechaVerificacion ?? null,
   },
 });

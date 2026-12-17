@@ -18,6 +18,9 @@ export const marcaModelo = (e) => {
 };
 
 // 3134010142 → 313 401 0142
+// Texto de un accesorio en el acta: modelo, serial y, si es teléfono o tablet con línea, el número.
+export const textoAccesorio = (a) => `${a.modelo} · Serial ${a.serie}${a.telefono ? ` · Línea ${fmtTelefono(a.telefono)}` : ''}`;
+
 export const fmtTelefono = (t) => String(t ?? '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3');
 
 export const fmtFecha = (d) => (d ? new Date(d).toLocaleDateString('es-CO') : '—');

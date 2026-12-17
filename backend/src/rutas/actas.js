@@ -64,7 +64,7 @@ rutasActas.post('/', async (req, res) => {
       return e;
     });
 
-    const fotoAccesorios = accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie }));
+    const fotoAccesorios = accesorios.map((e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie, telefono: e.telefono ?? '' }));
     const creada = await c.query(
       `INSERT INTO actas (tipo, colaborador, cedula, area, cargo, celular, correo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico, accesorios, ram, almacenamiento, hostname)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) RETURNING id`,

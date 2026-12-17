@@ -2,7 +2,7 @@
 // las lecturas salen de una copia en memoria (rápidas, para que cambiar de vista sea instantáneo)
 // y cada escritura va al servidor y luego vuelve a cargar esa copia.
 import { bajarArchivo, DELETE, GET, PATCH, POST, PUT, subirArchivo } from './api';
-import { guardarBlob } from '../utils/documentos';
+import { blobParaVer, guardarBlob } from '../utils/documentos';
 
 let cache = { equipos: [], actas: [], ordenes: [] };
 
@@ -164,6 +164,12 @@ export async function descargarDocumento(doc) {
   if (!r.ok) return r;
   guardarBlob(r.blob, doc.nombre);
   return { ok: true };
+}
+
+// Contenido del documento para verlo en pantalla (sin guardarlo en el disco).
+export async function obtenerDocumento(doc) {
+  const r = await bajarArchivo(`/documentos/${doc.id}`);
+  return r.ok ? { ok: true, blob: blobParaVer(r.blob, doc) } : r;
 }
 
 export async function eliminarDocumento(id) {

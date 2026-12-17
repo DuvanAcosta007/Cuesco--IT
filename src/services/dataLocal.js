@@ -2,7 +2,7 @@
 // solo hay que reemplazar el cuerpo de estas funciones por llamadas a la API (fetch),
 // sin tocar las páginas.
 import { Store, sesion } from '../utils/store';
-import { errorArchivo, guardarBlob, MAX_BYTES_DEMO } from '../utils/documentos';
+import { blobParaVer, errorArchivo, guardarBlob, MAX_BYTES_DEMO } from '../utils/documentos';
 import { SEED } from './seed';
 import { cedulaOculta, estadoFirma } from '../utils/firma';
 
@@ -420,6 +420,12 @@ export async function descargarDocumento(doc) {
   if (!guardado) return { ok: false, error: 'El documento ya no existe.' };
   guardarBlob(await (await fetch(guardado.contenido)).blob(), guardado.nombre);
   return { ok: true };
+}
+
+export async function obtenerDocumento(doc) {
+  const guardado = documentosGuardados().find((d) => d.id === doc.id);
+  if (!guardado) return { ok: false, error: 'El documento ya no existe.' };
+  return { ok: true, blob: blobParaVer(await (await fetch(guardado.contenido)).blob(), guardado) };
 }
 
 export const eliminarDocumento = async (id) => {

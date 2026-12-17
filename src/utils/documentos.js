@@ -19,6 +19,14 @@ export function errorArchivo(archivo, maximo = MAX_BYTES) {
   return null;
 }
 
+// Qué documentos se pueden ver sin descargarlos: imágenes y PDF. Word y Excel solo se descargan.
+const TIPOS_VISIBLES = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+const extension = (nombre) => (nombre.includes('.') ? nombre.split('.').pop().toLowerCase() : '');
+export const tipoVisible = (doc) => TIPOS_VISIBLES[extension(doc.nombre)] ?? null; // tipo MIME o null
+export const esPdf = (doc) => extension(doc.nombre) === 'pdf';
+// El Blob se vuelve a crear con el tipo que corresponde a la extensión validada, para que el navegador lo muestre como imagen o PDF.
+export const blobParaVer = (blob, doc) => new Blob([blob], { type: tipoVisible(doc) ?? 'application/octet-stream' });
+
 // Guarda un Blob con el nombre dado (descarga en el navegador).
 export function guardarBlob(blob, nombre) {
   const url = URL.createObjectURL(blob);

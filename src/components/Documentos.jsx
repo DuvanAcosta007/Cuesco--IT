@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Button from './ui/Button';
-import { descargarDocumento, eliminarDocumento, listarDocumentos, MODO_API, subirDocumento } from '../services/data';
-import { ACEPTAR, errorArchivo, fmtTamano, MAX_BYTES, MAX_BYTES_DEMO } from '../utils/documentos';
+import VisorDocumento from './VisorDocumento';
+import { descargarDocumento, eliminarDocumento, listarDocumentos, MODO_API, obtenerDocumento, subirDocumento } from '../services/data';
+import { ACEPTAR, errorArchivo, fmtTamano, MAX_BYTES, MAX_BYTES_DEMO, tipoVisible } from '../utils/documentos';
 import { fmt } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 
@@ -15,6 +16,7 @@ export default function Documentos({ entidad, id }) {
   const [subiendo, setSubiendo] = useState('');
   const [porEliminar, setPorEliminar] = useState(null);
   const [descargando, setDescargando] = useState(null);
+  const [viendo, setViendo] = useState(null); // id del documento que se está viendo
 
   const cargar = useCallback(async () => {
     const r = await listarDocumentos(entidad, id);
@@ -64,6 +66,11 @@ export default function Documentos({ entidad, id }) {
     if (!r.ok) notificar(r.error, 'error');
   };
 
+  // Los que se pueden ver sin descargar (imágenes y PDF), en el orden de la lista; el visor navega entre ellos.
+  const visibles = (lista ?? []).filter((d) => tipoVisible(d));
+  const posicionVista = visibles.findIndex((d) => d.id === viendo);
+  const moverVista = (paso) => setViendo(visibles[(posicionVista + paso + visibles.length) % visibles.length].id);
+
   const eliminar = async (doc) => {
     const r = await eliminarDocumento(doc.id);
     setPorEliminar(null);
@@ -81,7 +88,7 @@ export default function Documentos({ entidad, id }) {
         </Button>
         <input ref={entrada} type="file" accept={ACEPTAR} multiple onChange={alElegir} className="sr-only" tabIndex={-1} aria-label="Elegir documentos para cargar" />
       </div>
-      <p className="text-xs text-ink-muted mb-3">PDF, imágenes (PNG o JPG), Word o Excel · máximo {fmtTamano(maximo)} por archivo.</p>
+      <p className="text-xs text-ink-muted mb-3">PDF, imágenes (PNG o JPG), Word o Excel · máximo {fmtTamano(maximo)} por archivo. Los PDF y las imágenes se pueden ver sin descargarlos.</p>
       <p className="sr-only" role="status" aria-live="polite">{subiendo ? `Cargando ${subiendo}` : ''}</p>
 
       {error && <p role="alert" className="text-sm text-danger-700 mb-3">{error}</p>}
@@ -106,6 +113,9 @@ export default function Documentos({ entidad, id }) {
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
+                  {tipoVisible(d) && (
+                    <Button variante="acento" tamano="sm" onClick={() => setViendo(d.id)} aria-label={`Ver ${d.nombre}`}>Ver</Button>
+                  )}
                   <Button variante="secundario" tamano="sm" onClick={() => descargar(d)} disabled={descargando === d.id} aria-label={`Descargar ${d.nombre}`}>
                     {descargando === d.id ? 'Descargando…' : 'Descargar'}
                   </Button>
@@ -115,6 +125,9 @@ export default function Documentos({ entidad, id }) {
             </li>
           ))}
         </ul>
+      )}
+      {posicionVista >= 0 && (
+        <VisorDocumento documentos={visibles} indice={posicionVista} onCambiar={moverVista} onCerrar={() => setViendo(null)} obtener={obtenerDocumento} descargar={descargar} />
       )}
     </section>
   );

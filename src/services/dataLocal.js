@@ -7,6 +7,8 @@ import { SEED } from './seed';
 import { cedulaOculta, estadoFirma } from '../utils/firma';
 
 const ahora = () => new Date().toISOString();
+const MOTIVOS = ['Se dañó', 'No le gustó o no le sirve', 'Mejora o actualización', 'Otro'];
+const DESTINOS = ['Disponible', 'En mantenimiento', 'Dado de baja'];
 
 // Los ids antiguos eran Date.now() o números al azar: se ignoran los muy grandes
 // para que la numeración nueva siga siendo corta y consecutiva.
@@ -49,7 +51,7 @@ export const serieDuplicada = (serie, exceptoId = null) =>
 
 export function historialEquipo(equipoId) {
   return {
-    actas: actas.listar().filter((a) => a.equipoId === equipoId || (a.accesorios ?? []).some((x) => x.equipoId === equipoId)),
+    actas: actas.listar().filter((a) => a.equipoId === equipoId || (a.accesorios ?? []).some((x) => x.equipoId === equipoId) || a.cambio?.retirado?.equipoId === equipoId),
     ordenes: ordenes.listar().filter((o) => o.equipoId === equipoId),
   };
 }
@@ -108,6 +110,8 @@ export function guardarEquipo(id, datos) {
 // ---------- Actas ----------
 
 export const eliminarActa = (id) => {
+  // Los cambios hechos sobre esta acta se conservan (pierden solo el enlace a ella).
+  for (const a of actas.listar()) if (a.actaOrigenId === id) actas.actualizar(a.id, { actaOrigenId: null });
   actas.eliminar(id);
   borrarDocumentosDe('acta', id);
   return { ok: true };
@@ -172,6 +176,44 @@ export function registrarActa(datos, usuario) {
     );
   }
   if (hostname) equipos.actualizar(equipo.id, { hostname });
+  return { ok: true, acta };
+}
+
+// Cambio de accesorio sobre un acta ya firmada: crea un acta nueva ligada a la original (que no se modifica).
+export function registrarCambio(datos, usuario) {
+  const lista = actas.listar();
+  const origen = actas.obtener(datos.actaOrigenId);
+  if (!origen) return { ok: false, error: 'El acta original ya no existe.' };
+  if (!['Entrega', 'Préstamo temporal'].includes(origen.tipo)) return { ok: false, campo: 'actaOrigenId', error: 'El cambio se hace sobre un acta de entrega o de préstamo.' };
+  if (!['verificada', 'por_verificar'].includes(estadoFirma(origen))) return { ok: false, campo: 'actaOrigenId', error: 'El acta original todavía no está firmada.' };
+  if (datos.retiradoId === datos.nuevoId) return { ok: false, campo: 'nuevoId', error: 'El accesorio nuevo no puede ser el mismo que se retira.' };
+  if (!MOTIVOS.includes(datos.motivo)) return { ok: false, campo: 'motivo', error: 'Selecciona el motivo del cambio.' };
+  if (!DESTINOS.includes(datos.destino)) return { ok: false, campo: 'destino', error: 'Indica qué pasa con el accesorio retirado.' };
+
+  const principal = equipos.obtener(origen.equipoId);
+  if (!principal || principal.estado !== 'Asignado' || principal.responsable !== origen.colaborador) return { ok: false, campo: 'actaOrigenId', error: 'El equipo de esa acta ya no está asignado a esa persona.' };
+  const delActa = new Set([origen, ...lista.filter((a) => a.actaOrigenId === origen.id)].flatMap((a) => (a.accesorios ?? []).map((x) => x.equipoId)));
+  const retirado = equipos.obtener(datos.retiradoId);
+  if (!retirado || !delActa.has(retirado.id) || retirado.estado !== 'Asignado' || retirado.responsable !== origen.colaborador) return { ok: false, campo: 'retiradoId', error: 'Ese accesorio ya no lo tiene la persona con esa acta.' };
+  const nuevo = equipos.obtener(datos.nuevoId);
+  if (!nuevo) return { ok: false, campo: 'nuevoId', error: 'El accesorio nuevo ya no existe.' };
+  if (nuevo.estado !== 'Disponible') return { ok: false, campo: 'nuevoId', error: `El accesorio ${nuevo.tipo} ${nuevo.serie} no está disponible.` };
+  if (nuevo.tipo !== retirado.tipo) return { ok: false, campo: 'nuevoId', error: `El accesorio nuevo debe ser del mismo tipo (${retirado.tipo}).` };
+
+  const foto = (e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie, telefono: e.telefono ?? '' });
+  const acta = actas.crear({
+    tipo: 'Cambio de accesorio',
+    colaborador: origen.colaborador, cedula: origen.cedula, area: origen.area, cargo: origen.cargo, celular: origen.celular ?? '', correo: origen.correo ?? '',
+    equipoId: principal.id, dispositivo: principal.tipo, modelo: `${principal.marca} ${principal.modelo}`.trim(), serie: principal.serie,
+    ram: principal.ram ?? '', almacenamiento: principal.almacenamiento ?? '', hostname: principal.hostname || origen.hostname || '',
+    obs: '', tecnico: usuario.nombre, fecha: ahora(),
+    accesorios: [foto(nuevo)],
+    actaOrigenId: origen.id,
+    cambio: { retirado: foto(retirado), nuevo: foto(nuevo), motivo: datos.motivo, destino: datos.destino, detalle: (datos.detalle ?? '').trim() },
+    firmada: false, estadoFirma: 'pendiente', fechaFirma: null, // la firma del colaborador es obligatoria
+  });
+  equipos.actualizar(nuevo.id, { estado: 'Asignado', responsable: origen.colaborador });
+  equipos.actualizar(retirado.id, { estado: datos.destino, responsable: '' });
   return { ok: true, acta };
 }
 

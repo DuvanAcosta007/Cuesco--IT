@@ -20,6 +20,7 @@ export const modeloActa = (a, { conFirma = false } = {}) => ({
   cedulaConfirmada: a.cedula_confirmada, fechaFirma: iso(a.fecha_firma),
   verificadaPor: a.verificada_por_nombre, fechaVerificacion: iso(a.fecha_verificacion), motivoRechazo: a.motivo_rechazo,
   bloqueado: Boolean(a.enlace_bloqueado),
+  actaOrigenId: a.acta_origen_id ?? null, cambio: a.cambio ?? null,
   ...(conFirma ? { firma: a.firma_imagen } : {}),
 });
 

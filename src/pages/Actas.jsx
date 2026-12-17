@@ -15,10 +15,13 @@ import { subirAdjuntos } from '../utils/adjuntos';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
-import { ACCESORIOS_POR_TIPO, AREAS, TIPOS_ACTA, TIPOS_CON_ESPECIFICACIONES, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
+import { ACCESORIOS_POR_TIPO, AREAS, TIPO_CAMBIO, TIPOS_ACTA, TIPOS_ACTA_TODOS, TIPOS_CON_ESPECIFICACIONES, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
+import { cambiosDe, esCambio } from '../utils/cambios';
+import FormularioCambio from '../components/FormularioCambio';
 import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
 import { descargarActaPdf } from '../utils/pdfActa';
+import { descargarExcelAuditoria } from '../utils/excelAuditoria';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
 import BarraFiltros from '../components/ui/BarraFiltros';
@@ -57,6 +60,7 @@ function ActasContenido({ user, onNavigate }) {
   const [paraRevisar, setParaRevisar] = useState(null);
   const [conDocumentos, setConDocumentos] = useState(null);
   const [adjuntos, setAdjuntos] = useState([]); // documentos que se cargan junto con el acta nueva
+  const [conCambios, setConCambios] = useState(null); // acta cuyos cambios posteriores se están viendo
 
   const refrescar = () => setLista(actas.listar());
 
@@ -197,6 +201,15 @@ function ActasContenido({ user, onNavigate }) {
     return res;
   };
 
+  // Excel de auditoría con todo el inventario y todas las actas (no depende de los filtros de la pantalla).
+  const exportarExcel = async () => {
+    try {
+      await descargarExcelAuditoria({ equipos: equipos.listar(), actas: actas.listar() });
+    } catch {
+      notificar('No se pudo generar el Excel. Inténtalo de nuevo.', 'error');
+    }
+  };
+
   const exportar = () =>
     exportarCSV(
       'actas',
@@ -225,6 +238,9 @@ function ActasContenido({ user, onNavigate }) {
           <Button variante="claro" onClick={exportar} disabled={!visibles.length}>
             Exportar CSV
           </Button>
+          <Button variante="claro" onClick={exportarExcel} title="Excel con 3 hojas: equipos hoy, historial de actas y cambios y bajas">
+            Excel de auditoría
+          </Button>
         </PageHeader>
 
         <BarraFiltros
@@ -232,7 +248,7 @@ function ActasContenido({ user, onNavigate }) {
           onBusqueda={setBusqueda}
           placeholder="N.º de acta, colaborador, cédula, serie…"
           filtros={[
-            { etiqueta: 'Tipo', valor: filtroTipo, onCambiar: setFiltroTipo, opciones: TIPOS_ACTA },
+            { etiqueta: 'Tipo', valor: filtroTipo, onCambiar: setFiltroTipo, opciones: TIPOS_ACTA_TODOS },
             {
               etiqueta: 'Firma',
               valor: filtroFirma,
@@ -269,7 +285,22 @@ function ActasContenido({ user, onNavigate }) {
               <Celda>
                 <p className="text-ink">{a.dispositivo} {a.modelo}</p>
                 <p className="text-xs font-mono text-ink-muted">{a.serie}</p>
-                {a.accesorios?.length > 0 && <p className="text-xs text-ink-soft">+ {a.accesorios.map((x) => x.tipo).join(', ')}</p>}
+                {esCambio(a) ? (
+                  <>
+                    {a.cambio && <p className="text-xs text-ink-soft">↻ {a.cambio.retirado.tipo}: {a.cambio.retirado.serie} → <strong className="text-ink">{a.cambio.nuevo.serie}</strong></p>}
+                    {a.cambio && <p className="text-xs text-ink-muted max-w-60">{a.cambio.motivo} · retirado: {a.cambio.destino}{a.cambio.detalle ? ` · ${a.cambio.detalle}` : ''}</p>}
+                    {a.actaOrigenId && <p className="text-xs text-ink-muted">Complementa {codigoActa(a.actaOrigenId)}</p>}
+                  </>
+                ) : (
+                  <>
+                    {a.accesorios?.length > 0 && <p className="text-xs text-ink-soft">+ {a.accesorios.map((x) => x.tipo).join(', ')}</p>}
+                    {cambiosDe(a, lista).length > 0 && (
+                      <button type="button" onClick={() => setConCambios(a)} className="mt-1 text-xs font-semibold text-accent-700 bg-accent-50 border border-accent-200 rounded-md px-2 py-0.5 hover:bg-accent-100 cursor-pointer">
+                        ↻ {cambiosDe(a, lista).length} {cambiosDe(a, lista).length === 1 ? 'cambio posterior' : 'cambios posteriores'}
+                      </button>
+                    )}
+                  </>
+                )}
               </Celda>
               <Celda className="text-ink-soft">{a.tecnico}</Celda>
               <Celda>
@@ -297,10 +328,24 @@ function ActasContenido({ user, onNavigate }) {
       </Page>
 
       <Modal abierto={form !== null} titulo="Nueva acta de equipos" onCerrar={cerrar} ancho="max-w-2xl">
-        {form && (
+        {form && form.tipo === TIPO_CAMBIO && (
+          <FormularioCambio
+            user={user}
+            lista={lista}
+            onCancelar={cerrar}
+            onGuardado={() => { cerrar(); refrescar(); }}
+            cabecera={(
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input as="select" label="Tipo de acta" value={form.tipo} onChange={cambiarTipo} opciones={TIPOS_ACTA_TODOS} />
+                <Input label="Técnico responsable" value={user.nombre} readOnly />
+              </div>
+            )}
+          />
+        )}
+        {form && form.tipo !== TIPO_CAMBIO && (
           <form onSubmit={guardar} className="space-y-6" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input as="select" label="Tipo de acta" value={form.tipo} onChange={cambiarTipo} opciones={TIPOS_ACTA} />
+              <Input as="select" label="Tipo de acta" value={form.tipo} onChange={cambiarTipo} opciones={TIPOS_ACTA_TODOS} />
               <Input label="Técnico responsable" value={user.nombre} readOnly />
             </div>
 
@@ -396,6 +441,28 @@ function ActasContenido({ user, onNavigate }) {
           <div className="space-y-4">
             <p className="text-sm text-ink-soft">{conDocumentos.tipo} · {conDocumentos.colaborador} · {conDocumentos.dispositivo} {conDocumentos.modelo}</p>
             <Documentos entidad="acta" id={conDocumentos.id} />
+          </div>
+        )}
+      </Modal>
+
+      <Modal abierto={conCambios !== null} titulo={conCambios ? `Cambios posteriores a ${codigoActa(conCambios.id)}` : ''} onCerrar={() => setConCambios(null)} ancho="max-w-2xl">
+        {conCambios && (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-soft">
+              El acta {codigoActa(conCambios.id)} no se modifica: queda como se firmó. Estos son los accesorios que se cambiaron después. Esta información es solo para IT y no sale en el acta impresa.
+            </p>
+            {cambiosDe(conCambios, lista).map((c) => (
+              <div key={c.id} className="rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm">
+                <p className="text-ink">
+                  <strong>{fmt(c.fecha)}</strong> · {c.cambio.retirado.tipo} {c.cambio.retirado.serie} → <strong>{c.cambio.nuevo.serie}</strong> · acta <strong className="text-brand-700">{codigoActa(c.id)}</strong>{' '}
+                  <Badge tono={ESTADOS_FIRMA[estadoFirma(c)].tono}>{ESTADOS_FIRMA[estadoFirma(c)].texto}</Badge>
+                </p>
+                <p className="text-xs text-ink-soft mt-1">
+                  Motivo: {c.cambio.motivo} · El retirado quedó: <strong>{c.cambio.destino}</strong> · Técnico: {c.tecnico}
+                  {c.cambio.detalle ? ` · ${c.cambio.detalle}` : ''}
+                </p>
+              </div>
+            ))}
           </div>
         )}
       </Modal>

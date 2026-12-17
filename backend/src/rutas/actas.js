@@ -8,13 +8,13 @@ import { soloSuperadmin, exigirCodigoIT } from '../middleware/auth.js';
 import { borrarActaConTransaccion, impactoActa } from '../servicios/eliminacion.js';
 import { modeloActa } from '../servicios/modelos.js';
 import { cifrar, descifrar, nuevoToken, sha256 } from '../servicios/seguridad.js';
-import { actaSchema, idSchema, TIPOS_CON_ESPECIFICACIONES, texto, textoOpcional } from '../validacion.js';
+import { actaSchema, cambioSchema, idSchema, TIPO_CAMBIO, TIPOS_CON_ESPECIFICACIONES, texto, textoOpcional } from '../validacion.js';
 
 export const rutasActas = Router();
 
 // Todo menos la imagen de la firma (pesada): esa solo se pide en el detalle.
 export const COLUMNAS_ACTA = `a.id, a.tipo, a.colaborador, a.cedula, a.area, a.cargo, a.celular, a.correo, a.equipo_id, a.dispositivo, a.modelo, a.serie, a.ram, a.almacenamiento, a.hostname,
-  a.obs, a.tecnico, a.fecha, a.accesorios, a.estado_firma, a.firma_origen, a.firma_evidencia, a.firma_huella, a.firma_dispositivo, a.cedula_confirmada,
+  a.obs, a.tecnico, a.fecha, a.accesorios, a.acta_origen_id, a.cambio, a.estado_firma, a.firma_origen, a.firma_evidencia, a.firma_huella, a.firma_dispositivo, a.cedula_confirmada,
   a.fecha_firma, a.verificada_por_nombre, a.fecha_verificacion, a.motivo_rechazo, (a.firma_imagen IS NOT NULL) AS tiene_firma,
   COALESCE((SELECT e.bloqueado FROM enlaces_firma e WHERE e.acta_id = a.id AND NOT e.reemplazado ORDER BY e.id DESC LIMIT 1), false) AS enlace_bloqueado`;
 
@@ -80,6 +80,56 @@ rutasActas.post('/', async (req, res) => {
     // El equipo recuerda su último hostname para sugerirlo en la próxima acta.
     if (hostname) await c.query('UPDATE equipos SET hostname = $2 WHERE id = $1', [equipo.id, hostname]);
     await registrar({ usuario: req.usuario, accion: 'acta_creada', entidad: 'acta', entidadId: creada.rows[0].id, detalle: { tipo: d.tipo, equipoId: equipo.id, accesorios: d.accesorios }, ip: req.ip }, c);
+    return obtener(creada.rows[0].id, c);
+  });
+  res.status(201).json(modeloActa(acta));
+});
+
+// Cambio de accesorio: reemplaza un accesorio de un acta ya firmada. El acta original no se modifica; el cambio queda en un acta nueva
+// (que el colaborador debe firmar) ligada a ella, y el accesorio retirado pasa al destino que elija IT.
+rutasActas.post('/cambio', async (req, res) => {
+  const d = cambioSchema.parse(req.body);
+  const acta = await transaccion(async (c) => {
+    const { rows: origenes } = await c.query(`SELECT ${COLUMNAS_ACTA} FROM actas a WHERE a.id = $1 FOR UPDATE OF a`, [d.actaOrigenId]);
+    const origen = origenes[0];
+    if (!origen) throw noEncontrado('El acta original');
+    if (!['Entrega', 'Préstamo temporal'].includes(origen.tipo)) throw conflicto('El cambio se hace sobre un acta de entrega o de préstamo.', { campo: 'actaOrigenId' });
+    if (!['verificada', 'por_verificar'].includes(origen.estado_firma)) throw conflicto('El acta original todavía no está firmada.', { campo: 'actaOrigenId' });
+    if (d.retiradoId === d.nuevoId) throw conflicto('El accesorio nuevo no puede ser el mismo que se retira.', { campo: 'nuevoId' });
+
+    // Accesorios que esa persona recibió con esa acta (o en cambios anteriores sobre ella).
+    const { rows: previos } = await c.query('SELECT accesorios FROM actas WHERE acta_origen_id = $1', [origen.id]);
+    const delActa = new Set([origen, ...previos].flatMap((a) => (a.accesorios ?? []).map((x) => x.equipoId)));
+
+    const { rows } = await c.query('SELECT * FROM equipos WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [[origen.equipo_id, d.retiradoId, d.nuevoId]]);
+    const principal = rows.find((e) => e.id === origen.equipo_id);
+    const retirado = rows.find((e) => e.id === d.retiradoId);
+    const nuevo = rows.find((e) => e.id === d.nuevoId);
+    if (!principal || principal.estado !== 'Asignado' || principal.responsable !== origen.colaborador) {
+      throw conflicto('El equipo de esa acta ya no está asignado a esa persona.', { campo: 'actaOrigenId' });
+    }
+    if (!retirado || !delActa.has(retirado.id) || retirado.estado !== 'Asignado' || retirado.responsable !== origen.colaborador) {
+      throw conflicto('Ese accesorio ya no lo tiene la persona con esa acta.', { campo: 'retiradoId' });
+    }
+    if (!nuevo) throw noEncontrado('El accesorio nuevo');
+    if (nuevo.estado !== 'Disponible') throw conflicto(`El accesorio ${nuevo.tipo} ${nuevo.serie} no está disponible.`, { campo: 'nuevoId' });
+    if (nuevo.tipo !== retirado.tipo) throw conflicto(`El accesorio nuevo debe ser del mismo tipo (${retirado.tipo}).`, { campo: 'nuevoId' });
+
+    const foto = (e) => ({ equipoId: e.id, tipo: e.tipo, modelo: `${e.marca} ${e.modelo}`.trim(), serie: e.serie, telefono: e.telefono ?? '' });
+    const cambio = { retirado: foto(retirado), nuevo: foto(nuevo), motivo: d.motivo, destino: d.destino, detalle: d.detalle };
+    const creada = await c.query(
+      `INSERT INTO actas (tipo, colaborador, cedula, area, cargo, celular, correo, equipo_id, dispositivo, modelo, serie, obs, tecnico_id, tecnico, accesorios, ram, almacenamiento, hostname, acta_origen_id, cambio, estado_firma)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, '', $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING id`,
+      [TIPO_CAMBIO, origen.colaborador, origen.cedula, origen.area, origen.cargo, origen.celular, origen.correo, principal.id, principal.tipo, `${principal.marca} ${principal.modelo}`.trim(),
+        principal.serie, req.usuario.id, req.usuario.nombre, JSON.stringify([foto(nuevo)]), principal.ram, principal.almacenamiento, principal.hostname || origen.hostname,
+        origen.id, JSON.stringify(cambio), 'pendiente'], // la firma del colaborador es obligatoria: sin ella no hay acta vigente
+    );
+    await c.query('UPDATE equipos SET estado = $2, responsable = $3, actualizado_en = now() WHERE id = $1', [nuevo.id, 'Asignado', origen.colaborador]);
+    await c.query('UPDATE equipos SET estado = $2, responsable = $3, actualizado_en = now() WHERE id = $1', [retirado.id, d.destino, '']);
+    await registrar({
+      usuario: req.usuario, accion: 'acta_creada', entidad: 'acta', entidadId: creada.rows[0].id, ip: req.ip,
+      detalle: { tipo: TIPO_CAMBIO, actaOrigenId: origen.id, retiradoId: retirado.id, nuevoId: nuevo.id, motivo: d.motivo, destino: d.destino },
+    }, c);
     return obtener(creada.rows[0].id, c);
   });
   res.status(201).json(modeloActa(acta));

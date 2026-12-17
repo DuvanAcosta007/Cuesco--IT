@@ -5,6 +5,9 @@ export const texto = (msg, max = 200) => z.string({ error: msg }).trim().min(1, 
 export const textoOpcional = (max = 500) => z.string().trim().max(max, `Máximo ${max} caracteres.`).default('');
 
 export const TIPOS_ACTA = ['Entrega', 'Devolución', 'Préstamo temporal'];
+export const TIPO_CAMBIO = 'Cambio de accesorio';
+export const MOTIVOS_CAMBIO = ['Se dañó', 'No le gustó o no le sirve', 'Mejora o actualización', 'Otro'];
+export const DESTINOS_RETIRADO = ['Disponible', 'En mantenimiento', 'Dado de baja'];
 export const TIPOS_ORDEN = ['Preventivo', 'Correctivo'];
 export const ESTADOS_ORDEN = ['Abierta', 'En proceso', 'Cerrada'];
 export const ESTADOS_EQUIPO = ['Disponible', 'Asignado', 'En mantenimiento', 'Dado de baja'];
@@ -76,6 +79,16 @@ export const actaSchema = z.object({
   obs: textoOpcional(1000),
   celular: textoOpcional(20),
   correo: z.union([z.literal(''), z.email('El correo no es válido.')]).default(''),
+});
+
+// Cambio de un accesorio de un acta ya firmada. Los datos del colaborador y del equipo principal salen del acta original.
+export const cambioSchema = z.object({
+  actaOrigenId: idSchema,
+  retiradoId: idSchema,
+  nuevoId: idSchema,
+  motivo: z.enum(MOTIVOS_CAMBIO, { error: 'Selecciona el motivo del cambio.' }),
+  destino: z.enum(DESTINOS_RETIRADO, { error: 'Indica qué pasa con el accesorio retirado.' }),
+  detalle: textoOpcional(500),
 });
 
 export const ordenSchema = z.object({

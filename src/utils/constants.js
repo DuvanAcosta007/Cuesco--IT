@@ -53,6 +53,13 @@ export const AREAS = [
 ];
 
 export const TIPOS_ACTA = ['Entrega', 'Devolución', 'Préstamo temporal'];
+// Cambio de accesorio: reemplaza un accesorio de un acta ya firmada (con una sola acta nueva).
+export const TIPO_CAMBIO = 'Cambio de accesorio';
+export const TIPOS_ACTA_TODOS = [...TIPOS_ACTA, TIPO_CAMBIO];
+export const MOTIVOS_CAMBIO = ['Se dañó', 'No le gustó o no le sirve', 'Mejora o actualización', 'Otro'];
+export const DESTINOS_RETIRADO = ['Disponible', 'En mantenimiento', 'Dado de baja'];
+// Destino que se sugiere según el motivo (IT puede cambiarlo).
+export const DESTINO_SUGERIDO = { 'Se dañó': 'Dado de baja', 'No le gustó o no le sirve': 'Disponible', 'Mejora o actualización': 'Disponible', Otro: 'Disponible' };
 export const TIPOS_ORDEN = ['Preventivo', 'Correctivo'];
 export const ESTADOS_ORDEN = ['Abierta', 'En proceso', 'Cerrada'];
 
@@ -68,6 +75,7 @@ export const TONO_TIPO_ACTA = {
   Entrega: 'verde',
   Devolución: 'ambar',
   'Préstamo temporal': 'azul',
+  'Cambio de accesorio': 'gris',
 };
 
 export const TONO_TIPO_ORDEN = { Preventivo: 'verde', Correctivo: 'rojo' };

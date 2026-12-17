@@ -40,7 +40,7 @@ export const serieDuplicada = (serie, exceptoId = null) =>
   cache.equipos.some((e) => e.id !== exceptoId && e.serie.trim().toLowerCase() === serie.trim().toLowerCase());
 
 export const historialEquipo = (equipoId) => ({
-  actas: cache.actas.filter((a) => a.equipoId === equipoId),
+  actas: cache.actas.filter((a) => a.equipoId === equipoId || (a.accesorios ?? []).some((x) => x.equipoId === equipoId) || a.cambio?.retirado?.equipoId === equipoId),
   ordenes: cache.ordenes.filter((o) => o.equipoId === equipoId),
 });
 
@@ -85,6 +85,15 @@ export async function registrarActa(datos) {
   const r = await escribir(POST('/actas', {
     tipo: datos.tipo, colaborador: datos.colaborador, cedula: datos.cedula, area: datos.area, cargo: datos.cargo,
     equipoId: datos.equipoId, hostname: datos.hostname ?? '', accesorios: datos.accesorios ?? [], obs: datos.obs, celular: datos.celular ?? '', correo: datos.correo ?? '',
+  }));
+  return r.ok ? { ok: true, acta: r.datos } : r;
+}
+
+// Cambio de accesorio sobre un acta ya firmada (el servidor comprueba todas las reglas).
+export async function registrarCambio(datos) {
+  const r = await escribir(POST('/actas/cambio', {
+    actaOrigenId: datos.actaOrigenId, retiradoId: datos.retiradoId, nuevoId: datos.nuevoId,
+    motivo: datos.motivo, destino: datos.destino, detalle: datos.detalle ?? '',
   }));
   return r.ok ? { ok: true, acta: r.datos } : r;
 }

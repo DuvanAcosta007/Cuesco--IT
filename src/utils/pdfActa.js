@@ -1,6 +1,8 @@
 import logoEstero from '../assets/logo-estero.webp';
 import { codigoActa, fmt, textoAccesorio } from './helpers';
 import { estadoFirma } from './firma';
+import { firmaDelTecnico } from './firmaTecnico';
+import { esCambio } from './cambios';
 
 // Descarga el acta como un archivo PDF (sin abrir la ventana de impresión), para entregársela al colaborador como evidencia.
 // "fuente" puede ser el acta o una promesa que la entregue (con la firma verificada). La librería se carga solo al usarla.
@@ -30,6 +32,8 @@ export const nombreArchivoActa = (acta) =>
 export async function descargarActaPdf(fuente) {
   const [acta, { jsPDF }, logo] = await Promise.all([Promise.resolve(fuente), import('jspdf'), logoPng()]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  // El acta de cambio de accesorio sale como una entrega del accesorio nuevo: sin motivo ni destino (eso queda solo en la página).
+  const cambio = esCambio(acta);
   const MARGEN = 16;
   const ANCHO = 210 - MARGEN * 2;
   const ETQ = 56; // ancho de la columna de etiquetas
@@ -44,7 +48,7 @@ export async function descargarActaPdf(fuente) {
   doc.setTextColor(...VERDE).setFont('helvetica', 'bold').setFontSize(15).text(codigoActa(acta.id), 210 - MARGEN, y + 5, { align: 'right' });
   doc.setTextColor(15, 23, 42).setFont('helvetica', 'normal').setFontSize(9.5);
   doc.text(fmt(acta.fecha), 210 - MARGEN, y + 10.5, { align: 'right' });
-  doc.text(`Acta de ${acta.tipo.toLowerCase()} de equipos`, 210 - MARGEN, y + 15.5, { align: 'right' });
+  doc.text(cambio ? 'Acta de entrega de accesorio' : `Acta de ${acta.tipo.toLowerCase()} de equipos`, 210 - MARGEN, y + 15.5, { align: 'right' });
   y += altoLogo + 4;
   doc.setDrawColor(...VERDE).setLineWidth(0.9).line(MARGEN, y, 210 - MARGEN, y);
   y += 8;
@@ -77,7 +81,7 @@ export async function descargarActaPdf(fuente) {
   titulo('1. Datos del colaborador');
   tabla([['Nombre', acta.colaborador], ['Cédula', acta.cedula], ['Área', acta.area], ['Cargo', acta.cargo]]);
 
-  titulo('2. Datos del equipo');
+  titulo(cambio ? '2. Equipo principal' : '2. Datos del equipo');
   const equipo = [['Dispositivo', acta.dispositivo], ['Marca y modelo', acta.modelo], ['Serial', acta.serie]];
   if (acta.ram || acta.almacenamiento) equipo.push(['Memoria RAM', acta.ram], ['Almacenamiento', acta.almacenamiento]);
   if (acta.hostname) equipo.push(['Hostname asignado', acta.hostname, true]);
@@ -85,7 +89,7 @@ export async function descargarActaPdf(fuente) {
 
   let n = 3;
   if (acta.accesorios?.length) {
-    titulo(`${n++}. Accesorios incluidos con el equipo`);
+    titulo(`${n++}. ${cambio ? 'Accesorio entregado' : 'Accesorios incluidos con el equipo'}`);
     tabla(acta.accesorios.map((a) => [a.tipo, textoAccesorio(a)]));
   }
   titulo(`${n}. Observaciones y estado del equipo`);
@@ -110,6 +114,16 @@ export async function descargarActaPdf(fuente) {
       doc.addImage(acta.firma, acta.firma.startsWith('data:image/png') ? 'PNG' : 'JPEG', xCol + (mitad - ancho) / 2, y - alto - 1, ancho, alto);
     } catch { /* si la imagen no se puede leer, el PDF sale sin firma en lugar de fallar */ }
   }
+  // Firma por defecto del técnico responsable.
+  const firmaTec = firmaDelTecnico(acta.tecnico);
+  if (firmaTec) {
+    try {
+      const img = await cargarImagen(firmaTec);
+      const alto = 13;
+      const ancho = Math.min(mitad - 6, alto * (img.naturalWidth / img.naturalHeight));
+      doc.addImage(img, 'PNG', MARGEN + (mitad - ancho) / 2, y - alto - 0.5, ancho, alto);
+    } catch { /* sin la imagen, el PDF sale igual */ }
+  }
   doc.setDrawColor(15, 23, 42).setLineWidth(0.3).line(MARGEN, y, MARGEN + mitad, y).line(xCol, y, xCol + mitad, y);
   doc.setFontSize(9).setFont('helvetica', 'normal').setTextColor(15, 23, 42);
   doc.text('Técnico responsable', MARGEN + mitad / 2, y + 5, { align: 'center' });
@@ -126,7 +140,7 @@ export async function descargarActaPdf(fuente) {
   y += 6;
   asegurar(14);
   doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...GRIS);
-  doc.text(doc.splitTextToSize('El colaborador declara recibir/devolver el equipo descrito en el estado indicado y se compromete a su cuidado y uso exclusivo para fines laborales.', ANCHO), MARGEN, y);
+  doc.text(doc.splitTextToSize(`${cambio ? 'El colaborador declara recibir el accesorio descrito en buen estado y se compromete' : 'El colaborador declara recibir/devolver el equipo descrito en el estado indicado y se compromete'} a su cuidado y uso exclusivo para fines laborales.`, ANCHO), MARGEN, y);
 
   // Pie en todas las páginas.
   const paginas = doc.getNumberOfPages();

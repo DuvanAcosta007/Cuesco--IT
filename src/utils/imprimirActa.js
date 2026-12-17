@@ -1,6 +1,8 @@
 import logoEstero from '../assets/logo-estero.webp';
 import { codigoActa, esc, fmt, textoAccesorio } from './helpers';
 import { estadoFirma } from './firma';
+import { firmaDelTecnico } from './firmaTecnico';
+import { esCambio } from './cambios';
 
 // Abre una ventana con el acta lista para imprimir o guardar como PDF.
 // Devuelve false si el navegador bloqueó la ventana emergente.
@@ -18,6 +20,11 @@ function escribir(ventana, acta) {
   const firma = conFirma ? `<img src="${acta.firma}" alt="Firma" style="max-height:70px;max-width:100%;display:block;margin:-76px auto 6px">` : '';
   const verificada = conFirma ? `<br><span style="font-size:10px;color:#64748b">Firma verificada por ${esc(acta.verificadaPor)} el ${esc(fmt(acta.fechaVerificacion))}</span>` : '';
 
+  const firmaTec = firmaDelTecnico(acta.tecnico);
+  const firmaTecnico = firmaTec ? `<img src="${esc(new URL(firmaTec, window.location.href).href)}" alt="Firma del técnico" style="max-height:56px;max-width:90%;display:block;margin:-62px auto 6px">` : '';
+
+  // El acta de cambio de accesorio sale como una entrega del accesorio nuevo: sin motivo ni destino (eso queda solo en la página).
+  const cambio = esCambio(acta);
   const fila = (k, v, clase = '') => `<tr class="${clase}"><th>${esc(k)}</th><td>${esc(v) || '—'}</td></tr>`;
   const logo = new URL(logoEstero, window.location.href).href;
 
@@ -35,17 +42,17 @@ function escribir(ventana, acta) {
   @media print{body{margin:16mm}}
 </style></head><body>
 <header><img src="${esc(logo)}" alt="Extractora El Estero">
-<div style="text-align:right"><strong style="font-size:17px;color:#065f46">${esc(codigoActa(acta.id))}</strong><br>${esc(fmt(acta.fecha))}<br>Acta de ${esc(acta.tipo.toLowerCase())} de equipos</div></header>
+<div style="text-align:right"><strong style="font-size:17px;color:#065f46">${esc(codigoActa(acta.id))}</strong><br>${esc(fmt(acta.fecha))}<br>${cambio ? 'Acta de entrega de accesorio' : `Acta de ${esc(acta.tipo.toLowerCase())} de equipos`}</div></header>
 <h2>1. Datos del colaborador</h2>
 <table>${fila('Nombre', acta.colaborador)}${fila('Cédula', acta.cedula)}${fila('Área', acta.area)}${fila('Cargo', acta.cargo)}</table>
-<h2>2. Datos del equipo</h2>
+<h2>2. ${cambio ? 'Equipo principal' : 'Datos del equipo'}</h2>
 <table>${fila('Dispositivo', acta.dispositivo)}${fila('Marca y modelo', acta.modelo)}${fila('Serial', acta.serie)}${acta.ram || acta.almacenamiento ? fila('Memoria RAM', acta.ram) + fila('Almacenamiento', acta.almacenamiento) : ''}${acta.hostname ? fila('Hostname asignado', acta.hostname, 'host') : ''}</table>
-${acta.accesorios?.length ? `<h2>3. Accesorios incluidos con el equipo</h2>
+${acta.accesorios?.length ? `<h2>3. ${cambio ? 'Accesorio entregado' : 'Accesorios incluidos con el equipo'}</h2>
 <table>${acta.accesorios.map((a) => fila(a.tipo, textoAccesorio(a))).join('')}</table>
 <h2>4. Observaciones y estado del equipo</h2>` : '<h2>3. Observaciones y estado del equipo</h2>'}
 <table><tr><td style="height:70px">${esc(acta.obs) || 'Sin observaciones.'}</td></tr></table>
-<div class="firmas"><div>Técnico responsable<br><strong>${esc(acta.tecnico)}</strong></div><div>${firma}Colaborador<br><strong>${esc(acta.colaborador)}</strong>${verificada}</div></div>
-<p class="nota">El colaborador declara recibir/devolver el equipo descrito en el estado indicado y se compromete a su cuidado y uso exclusivo para fines laborales.</p>
+<div class="firmas"><div>${firmaTecnico}Técnico responsable<br><strong>${esc(acta.tecnico)}</strong></div><div>${firma}Colaborador<br><strong>${esc(acta.colaborador)}</strong>${verificada}</div></div>
+<p class="nota">${cambio ? 'El colaborador declara recibir el accesorio descrito en buen estado y se compromete' : 'El colaborador declara recibir/devolver el equipo descrito en el estado indicado y se compromete'} a su cuidado y uso exclusivo para fines laborales.</p>
 <div class="pie">Extractora El Estero · Transformando el campo en energía · Documento generado por CuescoIT PALMA</div>
 <script>window.onload=function(){window.focus();window.print();}</script>
 </body></html>`);

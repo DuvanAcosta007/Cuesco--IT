@@ -166,7 +166,7 @@ export default function FirmarActa({ parametro: token }) {
         {acta && (
           <>
             <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-ink">Acta de {acta.tipo.toLowerCase()} de equipo</h1>
+              <h1 className="text-2xl md:text-3xl font-extrabold text-ink">{acta.tipo === 'Cambio de accesorio' ? 'Acta de entrega de accesorio' : `Acta de ${acta.tipo.toLowerCase()} de equipo`}</h1>
               <p className="text-ink-soft text-sm mt-1">
                 <span className="font-mono">{codigoActa(acta.id)}</span> · {fmt(acta.fecha)}
               </p>
@@ -205,7 +205,7 @@ export default function FirmarActa({ parametro: token }) {
                 <Dato k="Observaciones" v={acta.obs || 'Sin observaciones.'} />
               </dl>
               <p className="text-xs text-ink-muted mt-3">
-                Al firmar declaras {acta.tipo === 'Devolución' ? 'devolver' : 'recibir'} el equipo descrito en el estado indicado y te comprometes a su cuidado y uso exclusivo para fines laborales.
+                Al firmar declaras {acta.tipo === 'Devolución' ? 'devolver' : 'recibir'} {acta.tipo === 'Cambio de accesorio' ? 'el accesorio descrito' : 'el equipo descrito'} en el estado indicado y te comprometes a su cuidado y uso exclusivo para fines laborales.
               </p>
             </section>
 

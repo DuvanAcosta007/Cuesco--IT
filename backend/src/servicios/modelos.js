@@ -6,13 +6,13 @@ export const modeloUsuario = (u) => ({ id: u.id, nombre: u.nombre, usuario: u.us
 
 export const modeloEquipo = (e) => ({
   id: e.id, tipo: e.tipo, marca: e.marca, modelo: e.modelo, serie: e.serie, area: e.area, responsable: e.responsable,
-  estado: e.estado, fechaIngreso: e.fecha_ingreso, obs: e.obs, telefono: e.telefono, ram: e.ram, almacenamiento: e.almacenamiento,
+  estado: e.estado, fechaIngreso: e.fecha_ingreso, obs: e.obs, telefono: e.telefono, ram: e.ram, almacenamiento: e.almacenamiento, hostname: e.hostname,
 });
 
 // "conFirma" incluye la imagen de la firma (pesada): solo se pide en el detalle del acta.
 export const modeloActa = (a, { conFirma = false } = {}) => ({
   id: a.id, tipo: a.tipo, colaborador: a.colaborador, cedula: a.cedula, area: a.area, cargo: a.cargo,
-  celular: a.celular, correo: a.correo, equipoId: a.equipo_id, dispositivo: a.dispositivo, modelo: a.modelo, serie: a.serie, ram: a.ram, almacenamiento: a.almacenamiento,
+  celular: a.celular, correo: a.correo, equipoId: a.equipo_id, dispositivo: a.dispositivo, modelo: a.modelo, serie: a.serie, ram: a.ram, almacenamiento: a.almacenamiento, hostname: a.hostname,
   obs: a.obs, tecnico: a.tecnico, fecha: iso(a.fecha), accesorios: a.accesorios ?? [],
   estadoFirma: a.estado_firma, firmada: a.estado_firma === 'verificada',
   tieneFirma: Boolean(a.tiene_firma ?? a.firma_imagen),

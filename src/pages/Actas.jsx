@@ -15,9 +15,10 @@ import { subirAdjuntos } from '../utils/adjuntos';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
-import { ACCESORIOS_POR_TIPO, AREAS, TIPOS_ACTA, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
+import { ACCESORIOS_POR_TIPO, AREAS, TIPOS_ACTA, TIPOS_CON_ESPECIFICACIONES, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
 import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
 import { imprimirActa } from '../utils/imprimirActa';
+import { descargarActaPdf } from '../utils/pdfActa';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
 import BarraFiltros from '../components/ui/BarraFiltros';
@@ -27,7 +28,7 @@ import SelectorEquipo from '../components/SelectorEquipo';
 import Documentos from '../components/Documentos';
 import { useFormulario } from '../hooks/useFormulario';
 
-const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', accesorios: {}, equipoId: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
+const FORM_VACIO = { tipo: TIPOS_ACTA[0], tipoEquipo: '', accesorios: {}, equipoId: '', hostname: '', colaborador: '', cedula: '', area: '', cargo: '', celular: '', correo: '', obs: '' };
 
 function ActasContenido({ user, onNavigate }) {
   const { notificar } = useToast();
@@ -63,7 +64,7 @@ function ActasContenido({ user, onNavigate }) {
     (a) =>
       (!filtroTipo || a.tipo === filtroTipo) &&
       (!filtroFirma || estadoFirma(a) === filtroFirma) &&
-      coincide(busqueda, codigoActa(a.id), a.colaborador, a.cedula, a.serie, a.dispositivo, a.modelo),
+      coincide(busqueda, codigoActa(a.id), a.colaborador, a.cedula, a.serie, a.hostname, a.dispositivo, a.modelo),
   );
 
   // Entrega y préstamo salen de los equipos disponibles; la devolución, de los asignados.
@@ -75,6 +76,8 @@ function ActasContenido({ user, onNavigate }) {
   // laptop → monitor, teclado, mouse y base refrigerante. Cada uno se elige del inventario y es opcional.
   const equipoPrincipal = form?.equipoId ? equipos.obtener(Number(form.equipoId)) : null;
   const tipoPrincipal = equipoPrincipal?.tipo ?? form?.tipoEquipo ?? '';
+  // Laptop y PC de mesa llevan hostname (obligatorio): con él se sabe a qué área pertenece el equipo.
+  const conHostname = equipoPrincipal ? TIPOS_CON_ESPECIFICACIONES.includes(equipoPrincipal.tipo) : false;
   const tiposAccesorio = ACCESORIOS_POR_TIPO[tipoPrincipal] ?? [];
   const opcionesAccesorio = (tipo) =>
     equipos.listar().filter(
@@ -91,12 +94,12 @@ function ActasContenido({ user, onNavigate }) {
   };
 
   const cambiarTipoEquipo = (e) => {
-    setForm((f) => ({ ...f, tipoEquipo: e.target.value, equipoId: '', accesorios: {} }));
+    setForm((f) => ({ ...f, tipoEquipo: e.target.value, equipoId: '', hostname: '', accesorios: {} }));
     setErrores((er) => ({ ...er, equipoId: undefined }));
   };
 
   const cambiarTipo = (e) => {
-    setForm((f) => ({ ...f, tipo: e.target.value, equipoId: '', colaborador: '', accesorios: {} }));
+    setForm((f) => ({ ...f, tipo: e.target.value, equipoId: '', hostname: '', colaborador: '', accesorios: {} }));
     setErrores({});
   };
 
@@ -106,6 +109,8 @@ function ActasContenido({ user, onNavigate }) {
     setForm((f) => ({
       ...f,
       equipoId,
+      // El equipo recuerda su último hostname: se sugiere y se puede cambiar.
+      hostname: equipo?.hostname ?? '',
       accesorios: equipo?.tipo === equipos.obtener(Number(f.equipoId))?.tipo ? f.accesorios : {},
       // En una devolución el colaborador es quien tiene el equipo asignado.
       colaborador: f.tipo === 'Devolución' && equipo ? equipo.responsable : f.colaborador,
@@ -117,6 +122,11 @@ function ActasContenido({ user, onNavigate }) {
     e.preventDefault();
     const nuevos = {};
     if (!form.equipoId) nuevos.equipoId = 'Selecciona un equipo.';
+    if (conHostname) {
+      const h = form.hostname.trim();
+      if (!h) nuevos.hostname = 'Escribe el hostname asignado al equipo.';
+      else if (!/^[A-Za-z0-9-]{1,15}$/.test(h)) nuevos.hostname = 'Solo letras, números y guiones, sin espacios (máximo 15).';
+    }
     if (form.colaborador.trim().length < 3) nuevos.colaborador = 'Escribe el nombre completo.';
     if (!/^\d{5,12}$/.test(form.cedula.trim())) nuevos.cedula = 'La cédula debe tener entre 5 y 12 dígitos.';
     if (!form.area) nuevos.area = 'Selecciona el área o dependencia.';
@@ -130,7 +140,7 @@ function ActasContenido({ user, onNavigate }) {
     }
 
     const accesorios = tiposAccesorio.map((t) => form.accesorios[t]).filter(Boolean).map(Number);
-    const res = await registrarActa({ ...form, equipoId: Number(form.equipoId), accesorios }, user);
+    const res = await registrarActa({ ...form, hostname: conHostname ? form.hostname.trim().toUpperCase() : '', equipoId: Number(form.equipoId), accesorios }, user);
     if (!res.ok) {
       if (res.campo && res.campo in nuevos) setErrores({ [res.campo]: res.error });
       else notificar(res.error, 'error');
@@ -147,6 +157,15 @@ function ActasContenido({ user, onNavigate }) {
   // La ventana se abre en el momento del clic (si no, el navegador la bloquea) y se llena cuando llega el detalle con la firma.
   const imprimir = (acta) => {
     if (!imprimirActa(acta.tieneFirma ? detalleActa(acta.id) : acta)) notificar('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para este sitio.', 'error');
+  };
+
+  // Descarga el acta en PDF. Si ya está firmada y verificada se pide el detalle para incluir la firma.
+  const descargar = async (acta) => {
+    try {
+      await descargarActaPdf(acta.tieneFirma ? await detalleActa(acta.id) : acta);
+    } catch {
+      notificar('No se pudo generar el PDF. Inténtalo de nuevo.', 'error');
+    }
   };
 
   // La lista no trae la imagen de la firma (pesa): se pide el detalle al abrir la revisión.
@@ -265,6 +284,9 @@ function ActasContenido({ user, onNavigate }) {
                   {estadoFirma(a) === 'verificada' && (a.firma || a.tieneFirma) && <Button variante="secundario" tamano="sm" onClick={() => revisar(a)}>Ver firma</Button>}
                   <Button variante="secundario" tamano="sm" onClick={() => setConDocumentos(a)}>Documentos</Button>
                   <Button variante="secundario" tamano="sm" onClick={() => imprimir(a)}>Imprimir</Button>
+                  <Button variante="secundario" tamano="sm" onClick={() => descargar(a)} title="Descargar PDF" aria-label={`Descargar el PDF de ${codigoActa(a.id)}`} className="!px-2.5 text-brand-700 border-brand-600">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>
+                  </Button>
                   {esSuper && <Button variante="peligroSuave" tamano="sm" onClick={() => pedirEliminar(a)}>Eliminar</Button>}
                   {esAdmin && !esSuper && <Button variante="peligroSuave" tamano="sm" onClick={() => setPorSolicitar(a)}>Solicitar eliminación</Button>}
                 </div>
@@ -302,6 +324,19 @@ function ActasContenido({ user, onNavigate }) {
                 detalle={(eq) => eq.serie}
                 vacio={`${form.tipo === 'Devolución' ? 'No hay equipos asignados' : 'No hay equipos disponibles'}${form.tipoEquipo ? ` de tipo ${form.tipoEquipo}` : ''}`}
               />
+              {conHostname && (
+                <Input
+                  label="Hostname asignado"
+                  value={form.hostname}
+                  onChange={(e) => { setForm((f) => ({ ...f, hostname: e.target.value.toUpperCase().replace(/\s/g, '') })); setErrores((er) => ({ ...er, hostname: undefined })); }}
+                  error={errores.hostname}
+                  maxLength={15}
+                  autoComplete="off"
+                  placeholder="Ej.: ASTADMEEEMAN"
+                  className="mt-4"
+                  required
+                />
+              )}
               {tiposAccesorio.length > 0 && (
                 <div className="mt-4">
                   <p className="text-xs font-bold uppercase tracking-wide text-ink-soft mb-2">Accesorios que se {form.tipo === 'Devolución' ? 'devuelven' : 'entregan'} con el equipo (opcional)</p>

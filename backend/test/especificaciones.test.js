@@ -10,14 +10,13 @@ describe('RAM y almacenamiento de los computadores', () => {
     ({ api, login, cerrar } = await iniciar());
     token = await login();
   });
-  after(cerrar);
 
   test('una laptop guarda RAM y almacenamiento y aparecen en el acta', async () => {
     const { estado, cuerpo: e } = await api('POST', '/equipos', { ...base, tipo: 'Laptop', serie: 'ESP-1' }, token);
     assert.equal(estado, 201);
     assert.equal(e.ram, '16 GB');
     assert.equal(e.almacenamiento, 'SSD 512 GB');
-    const { cuerpo: a } = await api('POST', '/actas', { tipo: 'Entrega', colaborador: 'Laura Pérez', cedula: '1098765432', area: 'Sistemas', cargo: 'Ingeniera', obs: '', equipoId: e.id }, token);
+    const { cuerpo: a } = await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Entrega', colaborador: 'Laura Pérez', cedula: '1098765432', area: 'Sistemas', cargo: 'Ingeniera', obs: '', equipoId: e.id }, token);
     assert.equal(a.ram, '16 GB');
     assert.equal(a.almacenamiento, 'SSD 512 GB');
     // Si luego se amplía el equipo, el acta conserva lo que se entregó.
@@ -38,3 +37,39 @@ describe('RAM y almacenamiento de los computadores', () => {
     for (const id of [mouse.id, pc.cuerpo.id]) await api('DELETE', `/equipos/${id}`, undefined, token, CON_CODIGO);
   });
 });
+
+describe('Hostname de los computadores', () => {
+  const dato = { tipo: 'Entrega', colaborador: 'Laura Pérez', cedula: '1098765432', area: 'Sistemas', cargo: 'Ingeniera', obs: '' };
+
+  test('Laptop y PC exigen hostname; se guarda en mayúsculas y el equipo lo recuerda', async () => {
+    const e = (await api('POST', '/equipos', { marca: 'HP', modelo: 'G9', area: 'Sistemas', tipo: 'Laptop', serie: 'HOST-1' }, token)).cuerpo;
+    const sin = await api('POST', '/actas', { ...dato, equipoId: e.id }, token);
+    assert.equal(sin.estado, 400);
+    assert.equal(sin.cuerpo.campo, 'hostname');
+    const mal = await api('POST', '/actas', { ...dato, equipoId: e.id, hostname: 'MI PC!' }, token);
+    assert.equal(mal.estado, 400);
+    const largo = await api('POST', '/actas', { ...dato, equipoId: e.id, hostname: 'A'.repeat(16) }, token);
+    assert.equal(largo.estado, 400);
+    const ok = await api('POST', '/actas', { ...dato, equipoId: e.id, hostname: 'astadmeeeman' }, token);
+    assert.equal(ok.estado, 201);
+    assert.equal(ok.cuerpo.hostname, 'ASTADMEEEMAN');
+    assert.equal((await api('GET', '/equipos', undefined, token)).cuerpo.find((x) => x.id === e.id).hostname, 'ASTADMEEEMAN');
+    // Devolución y nueva entrega con otro hostname: el acta vieja conserva el suyo y el equipo recuerda el nuevo.
+    await api('POST', '/actas', { ...dato, tipo: 'Devolución', equipoId: e.id, hostname: 'ASTADMEEEMAN' }, token);
+    const nueva = await api('POST', '/actas', { ...dato, colaborador: 'Otra Persona', equipoId: e.id, hostname: 'ANLGHUEEEMAN' }, token);
+    assert.equal(nueva.cuerpo.hostname, 'ANLGHUEEEMAN');
+    const actas = (await api('GET', '/actas', undefined, token)).cuerpo;
+    assert.equal(actas.find((a) => a.id === ok.cuerpo.id).hostname, 'ASTADMEEEMAN');
+    await api('DELETE', `/equipos/${e.id}`, undefined, token, CON_CODIGO);
+  });
+
+  test('los equipos que no son computadores no llevan hostname', async () => {
+    const m = (await api('POST', '/equipos', { marca: 'Genius', modelo: 'K1', area: 'Sistemas', tipo: 'Mouse', serie: 'HOST-2' }, token)).cuerpo;
+    const a = await api('POST', '/actas', { ...dato, equipoId: m.id, hostname: 'NO-APLICA' }, token);
+    assert.equal(a.estado, 201);
+    assert.equal(a.cuerpo.hostname, '');
+    await api('DELETE', `/equipos/${m.id}`, undefined, token, CON_CODIGO);
+  });
+});
+
+after(() => cerrar());

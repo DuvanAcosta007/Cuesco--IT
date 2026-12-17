@@ -166,7 +166,7 @@ describe('Equipos', () => {
     assert.equal(r.estado, 200);
     assert.equal(r.cuerpo.length, 8);
     const e = r.cuerpo.find((x) => x.serie === 'DL-5440-8841');
-    assert.deepEqual(Object.keys(e).sort(), ['almacenamiento', 'area', 'estado', 'fechaIngreso', 'id', 'marca', 'modelo', 'obs', 'ram', 'responsable', 'serie', 'telefono', 'tipo']);
+    assert.deepEqual(Object.keys(e).sort(), ['almacenamiento', 'area', 'estado', 'fechaIngreso', 'hostname', 'id', 'marca', 'modelo', 'obs', 'ram', 'responsable', 'serie', 'telefono', 'tipo']);
     assert.equal(e.fechaIngreso, '2025-06-18');
   });
 
@@ -254,7 +254,7 @@ describe('Actas', () => {
   let equipoLibre;
   test('crea un acta de entrega: el equipo pasa a Asignado con su responsable', async () => {
     equipoLibre = (await api('GET', '/equipos', undefined, token)).cuerpo.find((x) => x.serie === 'ZB-ZT411-1190');
-    const r = await api('POST', '/actas', { tipo: 'Entrega', colaborador: 'Laura Pérez', cedula: '52900100', area: 'Laboratorio', cargo: 'Analista', equipoId: equipoLibre.id, obs: 'Con estuche' }, token);
+    const r = await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Entrega', colaborador: 'Laura Pérez', cedula: '52900100', area: 'Laboratorio', cargo: 'Analista', equipoId: equipoLibre.id, obs: 'Con estuche' }, token);
     assert.equal(r.estado, 201);
     assert.equal(r.cuerpo.estadoFirma, 'pendiente');
     assert.equal(r.cuerpo.firmada, false);
@@ -266,7 +266,7 @@ describe('Actas', () => {
   });
 
   test('la devolución deja el equipo Disponible y sin responsable', async () => {
-    const r = await api('POST', '/actas', { tipo: 'Devolución', colaborador: 'Laura Pérez', cedula: '52900100', area: 'Laboratorio', cargo: 'Analista', equipoId: equipoLibre.id }, token);
+    const r = await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Devolución', colaborador: 'Laura Pérez', cedula: '52900100', area: 'Laboratorio', cargo: 'Analista', equipoId: equipoLibre.id }, token);
     assert.equal(r.estado, 201);
     const e = (await api('GET', '/equipos', undefined, token)).cuerpo.find((x) => x.id === equipoLibre.id);
     assert.equal(e.estado, 'Disponible');
@@ -276,14 +276,14 @@ describe('Actas', () => {
   test('no se hacen actas de un equipo dado de baja ni de uno inexistente', async () => {
     const baja = (await api('GET', '/equipos', undefined, token)).cuerpo.find((x) => x.estado === 'Dado de baja');
     const datos = { tipo: 'Entrega', colaborador: 'A B', cedula: '12345678', area: 'Sistemas' };
-    assert.equal((await api('POST', '/actas', { ...datos, equipoId: baja.id }, token)).estado, 409);
-    assert.equal((await api('POST', '/actas', { ...datos, equipoId: 99999 }, token)).estado, 404);
+    assert.equal((await api('POST', '/actas', { hostname: 'EQ-TEST', ...datos, equipoId: baja.id }, token)).estado, 409);
+    assert.equal((await api('POST', '/actas', { hostname: 'EQ-TEST', ...datos, equipoId: 99999 }, token)).estado, 404);
   });
 
   test('valida los datos del acta', async () => {
-    const r = await api('POST', '/actas', { tipo: 'Regalo', colaborador: 'A', cedula: '123', area: 'X', equipoId: 1 }, token);
+    const r = await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Regalo', colaborador: 'A', cedula: '123', area: 'X', equipoId: 1 }, token);
     assert.equal(r.estado, 400);
-    const c = await api('POST', '/actas', { tipo: 'Entrega', colaborador: 'A B', cedula: '12345678', area: 'X', equipoId: 3, correo: 'no-es-correo' }, token);
+    const c = await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Entrega', colaborador: 'A B', cedula: '12345678', area: 'X', equipoId: 3, correo: 'no-es-correo' }, token);
     assert.equal(c.cuerpo.campo, 'correo');
   });
 

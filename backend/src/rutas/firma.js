@@ -39,7 +39,7 @@ const MENSAJES = {
 
 const publica = (f) => ({
   id: f.id, tipo: f.tipo, fecha: iso(f.fecha), colaborador: f.colaborador, cedulaParcial: cedulaOculta(f.cedula), area: f.area, cargo: f.cargo,
-  dispositivo: f.dispositivo, modelo: f.modelo, serie: f.serie, ram: f.ram, almacenamiento: f.almacenamiento, obs: f.obs, accesorios: (f.accesorios ?? []).map(({ tipo, modelo, serie }) => ({ tipo, modelo, serie })), motivoRechazo: f.motivo_rechazo ?? '',
+  dispositivo: f.dispositivo, modelo: f.modelo, serie: f.serie, ram: f.ram, almacenamiento: f.almacenamiento, hostname: f.hostname, obs: f.obs, accesorios: (f.accesorios ?? []).map(({ tipo, modelo, serie }) => ({ tipo, modelo, serie })), motivoRechazo: f.motivo_rechazo ?? '',
   fechaFirma: iso(f.fecha_firma), fechaVerificacion: iso(f.fecha_verificacion),
 });
 

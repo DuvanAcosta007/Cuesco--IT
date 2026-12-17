@@ -57,6 +57,11 @@ export const equipoSchema = z.object({
   return { ...d, telefono: TIPOS_CON_LINEA.includes(d.tipo) ? normalizarTelefono(d.telefono) : '', ram: conEspecs ? d.ram : '', almacenamiento: conEspecs ? d.almacenamiento : '' };
 });
 
+// Hostname de Windows: letras, números y guiones, hasta 15 caracteres (límite de NetBIOS). Se guarda en mayúsculas.
+export const hostnameSchema = z.string().trim().max(15, 'El hostname puede tener máximo 15 caracteres.')
+  .regex(/^[A-Za-z0-9-]*$/, 'El hostname solo admite letras, números y guiones, sin espacios.')
+  .default('').transform((h) => h.toUpperCase());
+
 export const actaSchema = z.object({
   tipo: z.enum(TIPOS_ACTA, { error: 'Tipo de acta no válido.' }),
   colaborador: texto('Indica el nombre del colaborador.', 120),
@@ -64,6 +69,8 @@ export const actaSchema = z.object({
   area: texto('Selecciona el área.', 60),
   cargo: textoOpcional(120),
   equipoId: idSchema.refine(Boolean, 'Selecciona el equipo.'),
+  // Obligatorio en Laptop y PC de mesa (lo comprueba la ruta, que conoce el tipo del equipo).
+  hostname: hostnameSchema,
   // Accesorios del inventario (teclado, mouse, monitor, base refrigerante) que van en la misma acta.
   accesorios: z.array(idSchema).max(6, 'Demasiados accesorios.').default([]).transform((ids) => [...new Set(ids)]),
   obs: textoOpcional(1000),

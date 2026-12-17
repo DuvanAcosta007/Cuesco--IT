@@ -52,7 +52,7 @@ function EquiposContenido({ user }) {
     (e) =>
       (!filtroEstado || e.estado === filtroEstado) &&
       (!filtroTipo || e.tipo === filtroTipo) &&
-      coincide(busqueda, codigoEquipo(e.id), e.tipo, e.marca, e.modelo, e.serie, e.telefono, e.area, e.responsable),
+      coincide(busqueda, codigoEquipo(e.id), e.tipo, e.marca, e.modelo, e.serie, e.hostname, e.telefono, e.area, e.responsable),
   );
 
   const conLinea = form !== null && TIPOS_CON_LINEA.includes(form.tipo);
@@ -165,6 +165,7 @@ function EquiposContenido({ user }) {
         { clave: 'modelo', titulo: 'Modelo' },
         { clave: 'serie', titulo: 'Serial' },
         { clave: 'telefono', titulo: 'Teléfono' },
+        { clave: 'hostname', titulo: 'Hostname' },
         { clave: 'ram', titulo: 'Memoria RAM' },
         { clave: 'almacenamiento', titulo: 'Almacenamiento' },
         { clave: 'area', titulo: 'Área' },
@@ -295,6 +296,7 @@ function EquiposContenido({ user }) {
                 ['Equipo', [hojaDeVida.tipo, marcaModelo(hojaDeVida)].filter(Boolean).join(' · ')],
                 ['Serial', hojaDeVida.serie],
                 ...(hojaDeVida.telefono ? [['Teléfono', fmtTelefono(hojaDeVida.telefono)]] : []),
+                ...(hojaDeVida.hostname ? [['Hostname', hojaDeVida.hostname]] : []),
                 ...(hojaDeVida.ram ? [['Memoria RAM', hojaDeVida.ram]] : []),
                 ...(hojaDeVida.almacenamiento ? [['Almacenamiento', hojaDeVida.almacenamiento]] : []),
                 ['Área', hojaDeVida.area],

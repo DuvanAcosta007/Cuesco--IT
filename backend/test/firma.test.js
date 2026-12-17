@@ -164,7 +164,7 @@ describe('Bloqueo y vigencia del enlace', () => {
   let otra, t2;
   before(async () => {
     const equipo = (await api('GET', '/equipos', undefined, token)).cuerpo.find((x) => x.serie === 'MT-DEP450-3302');
-    otra = (await api('POST', '/actas', { tipo: 'Entrega', colaborador: 'Sara Díaz', cedula: '52333444', area: 'Extracción', equipoId: equipo.id }, token)).cuerpo;
+    otra = (await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Entrega', colaborador: 'Sara Díaz', cedula: '52333444', area: 'Extracción', equipoId: equipo.id }, token)).cuerpo;
     t2 = (await api('POST', `/actas/${otra.id}/enlace`, undefined, token)).cuerpo.token;
   });
 
@@ -194,7 +194,7 @@ describe('Bloqueo y vigencia del enlace', () => {
 
   test('intentos simultáneos se cuentan bien: cinco a la vez bloquean el enlace', async () => {
     const equipo = (await api('GET', '/equipos', undefined, token)).cuerpo.find((x) => x.serie === 'SM-TABA9-4417');
-    const a = (await api('POST', '/actas', { tipo: 'Entrega', colaborador: 'Luis Mora', cedula: '80111222', area: 'Calderas', equipoId: equipo.id }, token)).cuerpo;
+    const a = (await api('POST', '/actas', { hostname: 'EQ-TEST', tipo: 'Entrega', colaborador: 'Luis Mora', cedula: '80111222', area: 'Calderas', equipoId: equipo.id }, token)).cuerpo;
     const t = (await api('POST', `/actas/${a.id}/enlace`, undefined, token)).cuerpo.token;
     await Promise.all(Array.from({ length: 5 }, (_, i) => abrir(`5555555${i}`, t)));
     assert.deepEqual((await api('GET', `/firma/${t}`)).cuerpo, { estado: 'bloqueado' });

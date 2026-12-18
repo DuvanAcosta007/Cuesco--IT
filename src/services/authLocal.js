@@ -13,7 +13,7 @@ export const errorConfirmacion = (clave, confirmar) =>
 
 // Todos los usuarios son del área de IT y administran el sistema: no hay otros roles.
 // En la demostración, «admin» hace de superadministrador (ve la pantalla de solicitudes, que aquí no tiene pendientes).
-const sinClave = ({ id, nombre, usuario, cargo, cedula }) => ({ id, nombre, usuario, cargo, cedula, rol: usuario === 'admin' ? 'superadmin' : 'admin' });
+const sinClave = ({ id, nombre, usuario, cargo, cedula, debeCambiarClave }) => ({ id, nombre, usuario, cargo, cedula, rol: usuario === 'admin' ? 'superadmin' : 'admin', debeCambiarClave: debeCambiarClave === true });
 
 const buscar = (identificador) => {
   const q = identificador.trim();
@@ -25,6 +25,7 @@ export function iniciarSesion(identificador, clave) {
   if (!u || u.claveHash !== hashClave(u.usuario, clave)) {
     return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   }
+  if (u.activo === false) return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   return { ok: true, usuario: sinClave(u) };
 }
 
@@ -58,8 +59,14 @@ export function actualizarCuenta({ claveActual, usuario, claveNueva }) {
   }
   const eNueva = claveNueva === undefined ? null : errorClave(claveNueva);
   if (eNueva) return { ok: false, campo: 'claveNueva', error: eNueva };
-  usuarios.actualizar(u.id, { usuario: nombre, claveHash: hashClave(nombre, claveNueva ?? claveActual) });
-  return { ok: true, usuario: sinClave({ ...u, usuario: nombre }) };
+  usuarios.actualizar(u.id, { usuario: nombre, claveHash: hashClave(nombre, claveNueva ?? claveActual), ...(claveNueva ? { debeCambiarClave: false } : {}) });
+  return { ok: true, usuario: sinClave({ ...u, usuario: nombre, ...(claveNueva ? { debeCambiarClave: false } : {}) }) };
+}
+
+// Contraseña temporal asignada por el superadministrador (demostración).
+export function asignarClaveDemo(id, clave) {
+  const u = usuarios.obtener(id);
+  if (u) usuarios.actualizar(id, { claveHash: hashClave(u.usuario, clave), debeCambiarClave: true });
 }
 
 export function restablecerClave(cedula, nuevaClave) {

@@ -20,6 +20,10 @@ export const claveSchema = z.string({ error: 'Escribe la contraseña.' })
   .min(6, 'La contraseña debe tener mínimo 6 caracteres.')
   .max(100, 'La contraseña es demasiado larga.')
   .refine(esClaveSegura, MENSAJE_CLAVE);
+// Nombre de usuario para iniciar sesión (Mi cuenta y la edición del superadministrador).
+export const usuarioSchema = z.string({ error: 'Escribe el nombre de usuario.' }).trim()
+  .min(3, 'El usuario debe tener mínimo 3 caracteres.').max(30, 'El usuario debe tener máximo 30 caracteres.')
+  .regex(/^[A-Za-z0-9._-]+$/, 'Usa solo letras, números, punto, guion o guion bajo (sin espacios).');
 export const idSchema = z.coerce.number().int().positive();
 
 // Tipos de equipo que llevan línea telefónica: para ellos el número de teléfono es obligatorio.

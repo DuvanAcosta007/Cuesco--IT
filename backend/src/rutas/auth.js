@@ -8,7 +8,7 @@ import { firmarToken, requiereSesion } from '../middleware/auth.js';
 import { iguales } from '../servicios/seguridad.js';
 import { registrar } from '../servicios/bitacora.js';
 import { modeloUsuario } from '../servicios/modelos.js';
-import { cedulaSchema, claveSchema, texto, textoOpcional } from '../validacion.js';
+import { cedulaSchema, claveSchema, texto, textoOpcional, usuarioSchema } from '../validacion.js';
 
 export const rutasAuth = Router();
 
@@ -58,16 +58,12 @@ rutasAuth.post('/restablecer', async (req, res) => {
   exigirCodigoIT(d.codigoIT);
   const { rows } = await consulta('SELECT * FROM usuarios WHERE cedula = $1 AND activo AND estado = \'activo\'', [d.cedula]);
   if (!rows[0]) throw new ErrorApi(404, 'No hay ningún usuario con esa cédula.', { campo: 'cedula' });
-  await consulta('UPDATE usuarios SET clave_hash = $1 WHERE id = $2', [await bcrypt.hash(d.clave, 12), rows[0].id]);
+  await consulta('UPDATE usuarios SET clave_hash = $1, debe_cambiar_clave = false WHERE id = $2', [await bcrypt.hash(d.clave, 12), rows[0].id]);
   await registrar({ usuario: rows[0], accion: 'clave_restablecida', entidad: 'usuario', entidadId: rows[0].id, ip: req.ip });
   res.json({ ok: true });
 });
 
 // Mi cuenta: cambiar el nombre de usuario y/o la contraseña. Siempre pide la contraseña actual.
-const usuarioSchema = z.string({ error: 'Escribe el nombre de usuario.' }).trim()
-  .min(3, 'El usuario debe tener mínimo 3 caracteres.').max(30, 'El usuario debe tener máximo 30 caracteres.')
-  .regex(/^[A-Za-z0-9._-]+$/, 'Usa solo letras, números, punto, guion o guion bajo (sin espacios).');
-
 rutasAuth.patch('/cuenta', requiereSesion, async (req, res) => {
   const d = z.object({ claveActual: z.string().min(1, 'Escribe tu contraseña actual.').max(100), usuario: usuarioSchema.optional(), claveNueva: claveSchema.optional() }).parse(req.body);
   if (d.usuario === undefined && d.claveNueva === undefined) throw new ErrorApi(400, 'No hay nada que cambiar.');
@@ -84,7 +80,7 @@ rutasAuth.patch('/cuenta', requiereSesion, async (req, res) => {
   }
   const nuevoUsuario = d.usuario ?? u.usuario;
   const nuevoHash = d.claveNueva ? await bcrypt.hash(d.claveNueva, 12) : u.clave_hash;
-  const { rows: act } = await consulta('UPDATE usuarios SET usuario = $2, clave_hash = $3 WHERE id = $1 RETURNING *', [u.id, nuevoUsuario, nuevoHash]);
+  const { rows: act } = await consulta('UPDATE usuarios SET usuario = $2, clave_hash = $3, debe_cambiar_clave = debe_cambiar_clave AND $4::boolean = false WHERE id = $1 RETURNING *', [u.id, nuevoUsuario, nuevoHash, Boolean(d.claveNueva)]);
   await registrar({ usuario: act[0], accion: d.claveNueva ? 'clave_cambiada' : 'usuario_cambiado', entidad: 'usuario', entidadId: u.id, ip: req.ip });
   res.json({ usuario: modeloUsuario(act[0]) });
 });

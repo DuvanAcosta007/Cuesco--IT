@@ -40,7 +40,7 @@ const RUTAS = {
   equipos: { Pagina: Equipos, titulo: 'Equipos' },
   actas: { Pagina: Actas, titulo: 'Actas' },
   mantenimientos: { Pagina: Mantenimientos, titulo: 'Mantenimientos' },
-  usuarios: { Pagina: Usuarios, titulo: 'Solicitudes de acceso', soloSuperadmin: true },
+  usuarios: { Pagina: Usuarios, titulo: 'Usuarios y accesos', soloSuperadmin: true },
   eliminaciones: { Pagina: Eliminaciones, titulo: 'Eliminaciones' },
   cuenta: { Pagina: Cuenta, titulo: 'Mi cuenta' },
   'no-encontrada': { Pagina: NoEncontrada, titulo: 'Página no encontrada', publica: true },
@@ -54,6 +54,8 @@ function resolverRuta(ruta, user) {
   if (!user && !RUTAS[ruta].publica) return 'login';
   if (user && RUTAS[ruta].invitado) return 'dashboard';
   if (RUTAS[ruta].soloSuperadmin && user?.rol !== 'superadmin') return 'dashboard';
+  // Con una contraseña temporal, lo único que se puede hacer es cambiarla.
+  if (user?.debeCambiarClave && !RUTAS[ruta].publica) return 'cuenta';
   return ruta;
 }
 

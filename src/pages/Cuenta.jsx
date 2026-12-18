@@ -61,6 +61,12 @@ export default function Cuenta({ user, onUsuario }) {
 
   return (
     <Page>
+      {user.debeCambiarClave && (
+        <div role="alert" className="rounded-xl border border-accent-300 bg-accent-50 p-4 text-sm text-brand-950">
+          <p className="font-bold">Entraste con una contraseña temporal.</p>
+          <p className="mt-1">Por seguridad, cámbiala ahora por una tuya en «Contraseña». En «Contraseña actual» escribe la temporal. Mientras no la cambies no podrás usar el resto del sistema.</p>
+        </div>
+      )}
       <PageHeader titulo="Mi cuenta" descripcion="Cambia tu nombre de usuario y tu contraseña. Por seguridad, siempre se pide la contraseña actual." />
 
       <Card viva={false}>

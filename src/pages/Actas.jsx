@@ -15,7 +15,7 @@ import { subirAdjuntos } from '../utils/adjuntos';
 import { ESTADOS_FIRMA, estadoFirma } from '../utils/firma';
 import ModalEnviarFirma from '../components/ModalEnviarFirma';
 import ModalVerificarFirma from '../components/ModalVerificarFirma';
-import { ACCESORIOS_POR_TIPO, AREAS, TIPO_CAMBIO, TIPOS_ACTA, TIPOS_ACTA_TODOS, TIPOS_CON_ESPECIFICACIONES, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
+import { ACCESORIOS_POR_TIPO, areasConExistentes, TIPO_CAMBIO, TIPOS_ACTA, TIPOS_ACTA_TODOS, TIPOS_CON_ESPECIFICACIONES, TONO_TIPO_ACTA, tiposConExistentes } from '../utils/constants';
 import { cambiosDe, esCambio } from '../utils/cambios';
 import FormularioCambio from '../components/FormularioCambio';
 import { codigoActa, coincide, exportarCSV, fmt } from '../utils/helpers';
@@ -415,7 +415,7 @@ function ActasContenido({ user, onNavigate }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input label="Nombre completo" value={form.colaborador} onChange={cambiar('colaborador')} error={errores.colaborador} required />
                 <Input label="Número de cédula" value={form.cedula} onChange={cambiar('cedula')} error={errores.cedula} inputMode="numeric" required />
-                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')} error={errores.area} todos="Selecciona el área…" opciones={AREAS} required />
+                <Input as="select" label="Área o dependencia" value={form.area} onChange={cambiar('area')} error={errores.area} todos="Selecciona el área…" opciones={areasConExistentes([form.area])} required />
                 <Input label="Cargo" value={form.cargo} onChange={cambiar('cargo')} error={errores.cargo} required />
                 <Input label="Celular (opcional)" value={form.celular} onChange={cambiar('celular')} error={errores.celular} inputMode="tel" autoComplete="off" />
                 <Input label="Correo (opcional)" type="email" value={form.correo} onChange={cambiar('correo')} error={errores.correo} autoComplete="off" />

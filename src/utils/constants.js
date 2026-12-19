@@ -40,17 +40,21 @@ export const PREDETERMINADOS_TIPO = {
 // Lista de tipos para formularios y filtros: la oficial más los que ya existan en el inventario (datos antiguos).
 export const tiposConExistentes = (existentes = []) => [...TIPOS_EQUIPO, ...[...new Set(existentes)].filter((t) => t && !TIPOS_EQUIPO.includes(t)).sort()];
 
+// Áreas o dependencias que se manejan por ahora (las que ya existan en equipos o actas antiguas se siguen mostrando).
 export const AREAS = [
-  'Administración',
-  'Almacén',
-  'Báscula',
-  'Calderas',
-  'Esterilización',
-  'Extracción',
+  'GH',
+  'SST',
   'Laboratorio',
-  'Sistemas',
-  'Otra',
+  'Gerencia',
+  'Oficina principal',
+  'Almacén',
+  'Biogás',
+  'Caldera',
+  'Portería',
+  'Báscula',
+  'Otros',
 ];
+export const areasConExistentes = (existentes = []) => [...AREAS, ...[...new Set(existentes)].filter((a) => a && !AREAS.includes(a)).sort()];
 
 export const TIPOS_ACTA = ['Entrega', 'Devolución', 'Préstamo temporal'];
 // Cambio de accesorio: reemplaza un accesorio de un acta ya firmada (con una sola acta nueva).

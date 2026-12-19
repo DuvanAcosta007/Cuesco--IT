@@ -11,7 +11,7 @@ import Modal from '../components/ui/Modal';
 import ConfirmarEliminacion from '../components/ConfirmarEliminacion';
 import SolicitarEliminacion from '../components/SolicitarEliminacion';
 import { equipos, eliminarEquipo, guardarEquipo, historialEquipo, impactoEliminacion, serieDuplicada, solicitarEliminacion } from '../services/data';
-import { AREAS, ESTADOS_EQUIPO, PREDETERMINADOS_TIPO, TIPOS_CON_ESPECIFICACIONES, TIPOS_CON_LINEA, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
+import { AREAS, areasConExistentes, ESTADOS_EQUIPO, PREDETERMINADOS_TIPO, TIPOS_CON_ESPECIFICACIONES, TIPOS_CON_LINEA, TIPOS_EQUIPO, TONO_ESTADO_EQUIPO, tiposConExistentes } from '../utils/constants';
 import { codigoEquipo, coincide, exportarCSV, fmtFecha, fmtTelefono, marcaModelo } from '../utils/helpers';
 import { useToast } from '../hooks/useToast';
 import ConCarga from '../components/ui/ConCarga';
@@ -248,7 +248,7 @@ function EquiposContenido({ user }) {
           <form onSubmit={guardar} className="space-y-4" noValidate>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input as="select" label="Tipo de equipo" value={form.tipo} onChange={cambiarTipo} opciones={tiposConExistentes(lista.map((e) => e.tipo))} />
-              <Input as="select" label="Área" value={form.area} onChange={cambiar('area')} opciones={AREAS} />
+              <Input as="select" label="Área" value={form.area} onChange={cambiar('area')} opciones={areasConExistentes(lista.map((e) => e.area))} />
               <Input label="Marca" value={form.marca} onChange={cambiar('marca')} error={errores.marca} required />
               <Input label="Modelo" value={form.modelo} onChange={cambiar('modelo')} error={errores.modelo} required />
               <Input label="Serial" value={form.serie} onChange={cambiar('serie')} error={errores.serie} required />
